@@ -11,13 +11,12 @@ migrations every package shares, shipped as the node image `ghcr.io/tiny-brains/
 seasons, their boards and baselines · admission, pairing, trials, promotion, rating, withdrawal and
 the season close · the runner gate `/v1/runner/*` · notifications · the schema and the
 `runner_gate` grants. **Does not:** run any model -- a submission is admitted on an admitting
-runner and matches are played on runners (Kalam) · write replays · implement game rules (the Ants
-cartridge) · decide deployment addresses, credentials or replica counts.
+runner and matches are played on runners (Kalam) · write replays · implement game rules (the Ants and SLAM cartridges) · decide deployment addresses, credentials or replica counts.
 
 ```text
 browser ──▶ web nginx ──/v1/──▶ ┌── Soma node × N (Orion, cluster mode) ────────────────┐
 Kalam runner ──/v1/runner/*───▶ │ routes · runner gate · clocks · tb.rating · tb.pairing │── SQL ──▶ Postgres
-                                │ tb.ants (map checks) · no models entity                │
+                                │ tb.ants / tb.slam (map checks) · no models entity                │
                                 └──┬─────────────────────┬───────────────────────────────┘
                      presign PUT/GET│                     │ HEAD + GET the manifest
 competitor ──presigned PUT──▶ models bucket (public-read) ◀── runners fetch by digest (the admitting one first)
@@ -44,7 +43,7 @@ curl -fsS http://127.0.0.1:8080/v1/games
 The image has two commands. `bootstrap` runs once before any node: it creates `orion_state`,
 applies the migrations to an empty database (and refuses a database whose recorded schema digest
 differs), registers the game, sets the `runner_gate` password, declares the engine digest and
-registers the cartridge's manifest and reference observations. It seeds nothing an admin makes: a
+registers each cartridge's manifest and reference observations. It seeds nothing an admin makes: a
 fresh platform has no season until an admin creates one. `serve` (the default) migrates
 Orion's state, loads the package into the node, and stops the node if a plugin failed to load or a
 channel is quarantined.
@@ -347,7 +346,7 @@ response cache takes load off the pools and the node at once: an anonymous read 
 `scripts/check-names.sh` refuses a `var://` name `[vars]` does not declare — Orion's own rule reads
 workflow logic and not a connector's config, so that one is checked here.
 
-**Build args:** `ANTS_RELEASE` (empty is the latest ants release; the cartridge, reference set,
+**Build args:** `ANTS_RELEASE` and `SLAM_RELEASE` (empty is the latest release; each cartridge, reference set,
 engine digest and component come from it), `ORION_VERSION` (1.12.0), `RUST_VERSION`,
 `WASM_TOOLS_VERSION`, `CURL_VERSION`, `DEBIAN_VERSION`. **Policy numbers** (pairing, rating,
 admission, runner contract) are `[vars]` in `docker/soma.toml.tmpl`, and most can be overridden per
@@ -510,7 +509,7 @@ re-cut. After a new image, re-sign the plugins.
 ## Layout
 
 ```text
-Dockerfile                  the node image: plugins, the ants cartridge and component, orion-server, the package
+Dockerfile                  the node image: plugins, both cartridges and components, orion-server, the package
 docker/entrypoint.sh        `serve` and `bootstrap`
 docker/soma.toml.tmpl       the instance config, cluster mode, and every [vars] policy number
 .github/workflows/release.yml  a v* tag publishes the image for amd64 and arm64

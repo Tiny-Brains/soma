@@ -322,10 +322,16 @@ SELECT format('ALTER ROLE %I IN DATABASE %I SET statement_timeout = %L', r, curr
 \gexec
 SQL
 
+  # BOTH GAMES, ONE NODE. Soma serves every game its image carries; each cartridge registers its
+  # own game row, manifest, reference observations and engine digest. A missing second cartridge is
+  # an older image and is skipped rather than failing a single-game deployment.
+  for cart in ants:/pkg/cartridge slam:/pkg/cartridge-slam; do
+  GAME=${cart%%:*}; CARTRIDGE=${cart#*:}
+  [ -r "$CARTRIDGE/engine-digest" ] || continue
   digest=$(cat "$CARTRIDGE/engine-digest")
   manifest="$CARTRIDGE/cartridge.json"
   observations="$CARTRIDGE/reference/observations.json"
-  echo "==> the cartridge: ants $(cat "$CARTRIDGE/release"), engine $digest"
+  echo "==> the cartridge: $GAME $(cat "$CARTRIDGE/release"), engine $digest"
 
   # The game row, when this database has none. The digest is declared below either way.
   psql_db -v g="$GAME" -v d="$digest" <<'SQL'
@@ -388,6 +394,7 @@ UPDATE games SET manifest = :'m'::jsonb, reference_observations = :'o'::jsonb WH
 SQL
   rm -f "$obs_file"
   psql -X "$DB" -At -c "SELECT '    ' || slug || ': engine ' || left(active_engine_digest, 19) || '..., adapter_ops_max=' || (manifest -> 'budgets' ->> 'adapter_ops_max') || ', ' || jsonb_array_length(reference_observations) || ' observation(s)' FROM games"
+  done
   echo "==> done"
 }
 

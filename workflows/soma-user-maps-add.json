@@ -134,11 +134,28 @@
       }
     },
     {
-      "id": "judge",
-      "name": "The engine judges the board",
+      "id": "judge_ants",
+      "name": "The Ants engine judges the board",
+      "condition": { "===": [{ "var": "metadata.params.game" }, "ants"] },
       "continue_on_error": true,
       "function": {
         "name": "tb.ants.worldgen",
+        "input": {
+          "seeds": [1],
+          "map": { "var": "data.req" },
+          "players": { "var": "temp_data.ctx.0.body.header.players" },
+          "max_turns": 1,
+          "output": "temp_data.judged"
+        }
+      }
+    },
+    {
+      "id": "judge_slam",
+      "name": "The SLAM engine judges the scenario",
+      "condition": { "===": [{ "var": "metadata.params.game" }, "slam"] },
+      "continue_on_error": true,
+      "function": {
+        "name": "tb.slam.worldgen",
         "input": {
           "seeds": [1],
           "map": { "var": "data.req" },

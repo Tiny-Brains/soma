@@ -105,6 +105,38 @@ RUN set -eu; \
 FROM scratch AS ants
 COPY --from=ants-release /artifacts/ /
 
+# ---- the second cartridge ------------------------------------------------------
+#
+# Soma serves more than one game, and a game row carries its own manifest, reference observations
+# and engine digest. The SLAM cartridge is taken from its own release, or from a checkout's dist/
+# through `--build-context slam=../slam/dist`; the SLAM stage below turns it into the same
+# `/cartridge` shape the Ants stage produces, so bootstrap can register both the same way.
+FROM --platform=$BUILDPLATFORM curlimages/curl:${CURL_VERSION} AS slam-release
+USER root
+ARG SLAM_RELEASE
+ADD https://github.com/Tiny-Brains/slam/releases.atom /tmp/slam-releases.atom
+RUN set -eu; \
+    url="https://github.com/Tiny-Brains/slam/releases/${SLAM_RELEASE:+download/}${SLAM_RELEASE:-latest/download}/slam-artifacts.tar.gz"; \
+    curl -fsSL --connect-timeout 20 --retry 5 --retry-all-errors -o /tmp/slam.tar.gz "$url"; \
+    mkdir /artifacts; \
+    tar -xzf /tmp/slam.tar.gz -C /artifacts; \
+    test -f /artifacts/tb-slam.wasm && test -f /artifacts/cartridge.json
+
+FROM scratch AS slam
+COPY --from=slam-release /artifacts/ /
+
+FROM --platform=$BUILDPLATFORM curlimages/curl:${CURL_VERSION} AS cartridge-slam
+USER root
+COPY --from=slam / /tmp/slam/
+RUN set -eu; \
+    engine="sha256:$(sha256sum /tmp/slam/tb-slam.wasm | cut -d' ' -f1)"; \
+    mkdir -p /cartridge/reference; \
+    cp /tmp/slam/cartridge.json /cartridge/; \
+    cp /tmp/slam/reference/observations.json /cartridge/reference/; \
+    printf '%s\n' "$engine" > /cartridge/engine-digest; \
+    printf 'engine-%s\n' "$(printf '%s' "${engine#sha256:}" | cut -c1-12)" > /cartridge/release; \
+    echo "slam: engine $engine"
+
 FROM --platform=$BUILDPLATFORM curlimages/curl:${CURL_VERSION} AS cartridge
 USER root
 COPY --from=ants / /tmp/ants/
@@ -179,9 +211,12 @@ COPY plugins/tb-rating/plugin.toml  /pkg/soma/plugins/tb-rating/
 COPY --from=plugins /src/plugins/tb-pairing/plugin.json /src/plugins/tb-pairing/tb-pairing.wasm /pkg/soma/plugins/tb-pairing/
 COPY --from=plugins /src/plugins/tb-rating/plugin.json  /src/plugins/tb-rating/tb-rating.wasm  /pkg/soma/plugins/tb-rating/
 COPY --from=cartridge /cartridge/ /pkg/cartridge/
+COPY --from=cartridge-slam /cartridge/ /pkg/cartridge-slam/
 # The engine, which the map upload calls, as a plugin of this package -- the same component and
 # the same two manifests Kalam's runner loads, so one signature verifies on both.
 COPY --from=ants /tb-ants.wasm /plugin.json /plugin.toml /pkg/soma/plugins/tb-ants/
+# The SLAM cartridge, so a scenario upload can be judged by the engine that will play it.
+COPY --from=slam /tb-slam.wasm /plugin.json /plugin.toml /pkg/soma/plugins/tb-slam/
 
 USER orion
 EXPOSE 8080

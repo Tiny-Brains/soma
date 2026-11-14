@@ -1,0 +1,19 @@
+{
+  "channel_id": "soma-admin-evaluations-create",
+  "name": "soma-admin-evaluations-create",
+  "description": "Create a one-seat evaluation suite: scoring identity, seed root and ordered visits.",
+  "tags": ["soma", "admin", "matches"],
+  "channel_type": "sync",
+  "protocol": "rest",
+  "methods": ["POST"],
+  "route_pattern": "/v1/games/{game}/seasons/{slug}/evaluations",
+  "workflow_id": "soma-admin-evaluations-create",
+  "config": {
+    "request": { "$from": "constants.payload_body" },
+    "response": { "$from": "constants.shaped" },
+    "timeout_ms": 10000,
+    "rate_limit": { "$from": "constants.session_rate" },
+    "auth": { "$from": "constants.session_auth" },
+    "principal_rate_limit": { "$from": "constants.per_user_write_rate" }
+  }
+}

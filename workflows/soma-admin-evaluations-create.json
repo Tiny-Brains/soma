@@ -1,0 +1,138 @@
+{
+  "workflow_id": "soma-admin-evaluations-create",
+  "name": "Create an evaluation suite",
+  "description": "Platform admin only. A suite is the comparable set for a one-seat game: a slug, a scoring version, a seed root and an ordered list of visits. Every visit names an enabled board in this season and a location; the scheduler resolves the board and carries each visit's saved map to the next. The slug is immutable and unique per season; a scoring or scenario change is a new suite, which starts with no inherited maps. 404 for an unknown season, 409 for the close or a taken slug, 422 for visits the season cannot play.",
+  "tags": ["soma", "admin", "matches"],
+  "tasks": [
+    {
+      "id": "admin",
+      "use": "admin-only"
+    },
+    {
+      "id": "parse",
+      "name": "Parse payload",
+      "function": { "name": "parse_json", "input": { "source": "payload", "target": "req" } }
+    },
+    {
+      "id": "ctx",
+      "name": "What the suite is checked against",
+      "function": {
+        "name": "db_read",
+        "input": {
+          "connector": "soma-db",
+          "query": { "$sql": "../sql/soma-admin-evaluations-create-ctx.sql" },
+          "params": [
+            { "var": "metadata.params.game" },
+            { "var": "metadata.params.slug" },
+            { "var": "data.req.slug" },
+            { "var": "data.req.visits" }
+          ],
+          "output": "temp_data.ctx"
+        }
+      }
+    },
+    {
+      "id": "unknown",
+      "use": "refuse",
+      "with": {
+        "when": { "!": { "var": "temp_data.ctx.0.body.season" } },
+        "status": 404,
+        "body": { "error": "unknown_season" },
+        "name": "No such season"
+      }
+    },
+    {
+      "id": "closed",
+      "use": "refuse",
+      "with": {
+        "when": { "var": "temp_data.ctx.0.body.closed" },
+        "status": 409,
+        "body": { "error": "season_closed" },
+        "name": "The season has closed"
+      }
+    },
+    {
+      "id": "duplicate",
+      "use": "refuse",
+      "with": {
+        "when": { "var": "temp_data.ctx.0.body.duplicate" },
+        "status": 409,
+        "body": { "error": "evaluation_slug_taken" },
+        "name": "A suite with this slug"
+      }
+    },
+    {
+      "id": "invalid",
+      "use": "refuse",
+      "with": {
+        "when": { "!": { "var": "temp_data.ctx.0.body.valid" } },
+        "status": 422,
+        "body": {
+          "error": "evaluation_invalid",
+          "detail": "visits must be a nonempty array of {map_id, location, seed}; every map_id must be an enabled board of this season."
+        },
+        "name": "Visits the season can play"
+      }
+    },
+    {
+      "id": "insert",
+      "name": "Store the suite",
+      "function": {
+        "name": "db_write",
+        "input": {
+          "connector": "soma-db",
+          "query": { "$sql": "../sql/soma-admin-evaluations-create-insert.sql" },
+          "params": [
+            { "var": "metadata.params.game" },
+            { "var": "metadata.params.slug" },
+            { "var": "data.req.slug" },
+            { "var": "data.req.scoring" },
+            { "var": "data.req.seed" },
+            { "var": "data.req.visits" }
+          ],
+          "output": "temp_data.inserted"
+        }
+      }
+    },
+    {
+      "id": "raced",
+      "use": "refuse",
+      "with": {
+        "when": { "$use": "none_written", "with": { "slot": "inserted" } },
+        "status": 409,
+        "body": { "error": "evaluation_slug_taken" },
+        "name": "Nothing raced it"
+      }
+    },
+    {
+      "id": "read",
+      "name": "Read the suite back",
+      "function": {
+        "name": "db_read",
+        "input": {
+          "connector": "soma-db",
+          "query": { "$sql": "../sql/soma-admin-evaluations-create-read.sql" },
+          "params": [
+            { "var": "metadata.params.game" },
+            { "var": "metadata.params.slug" },
+            { "var": "data.req.slug" }
+          ],
+          "output": "temp_data.suite"
+        }
+      }
+    },
+    {
+      "id": "respond",
+      "name": "Respond",
+      "function": {
+        "name": "map",
+        "input": {
+          "mappings": [
+            { "path": "data.body", "logic": { "var": "temp_data.suite.0.body" } },
+            { "path": "data._orion.response", "logic": { "$from": "constants.created" } }
+          ]
+        }
+      }
+    }
+  ]
+}

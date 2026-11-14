@@ -11,7 +11,7 @@ WITH added AS (INSERT INTO season_maps (season_id, map_id, players, rows, cols, 
     AND se.slug = ($2)::text
     AND se.closed_at IS NULL
     AND h.h IS NOT NULL
-    AND season_map_name_problem(h.h) IS NULL
+    AND (g.manifest ? 'catalogue' OR season_map_name_problem(h.h) IS NULL)
     ON CONFLICT DO NOTHING
     RETURNING map_id)
 INSERT INTO audit_log (admin_id, action, target_kind, target_id, detail)

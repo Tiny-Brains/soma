@@ -16,15 +16,21 @@ command -v orion-server > /dev/null || { echo "orion-server is not on PATH" >&2;
 export RUNNER_TOKEN_SECRET="${RUNNER_TOKEN_SECRET:-check-tests-not-a-secret-but-thirty-two-bytes-long}"
 orion-server test tests --definitions .
 
-# tests/with-ants/ names tb.ants functions, and the set carries no tb.ants (the node image takes it
-# from the ants release), so those cases need the plugin's directory: TB_ANTS_PLUGIN_DIR, else the
-# kalam checkout's copy beside this one, else the ants checkout's dist/. `test` does not recurse,
-# so the main run above never sees them. Without a plugin they are skipped, and said so.
-ants="${TB_ANTS_PLUGIN_DIR:-}"
-for d in "$ants" ../kalam/plugins/tb-ants ../ants/dist; do
-  if [ -n "$d" ] && [ -f "$d/plugin.toml" ]; then
-    orion-server test tests/with-ants --definitions . --plugin-dir "$d"
-    exit 0
-  fi
+# tests/with-ants/ names cartridge functions, and the set carries none (the node image takes them
+# from their releases), so those cases need the plugins' directories: TB_ANTS_PLUGIN_DIR and
+# TB_SLAM_PLUGIN_DIR, else the kalam checkout's copies beside this one, else the checkout dists.
+# `test` does not recurse, so the main run above never sees them. Both are required now: the map
+# upload names both engines, and a run with only one plugin cannot resolve the other function.
+args=()
+found=0
+for pair in "ANTS:../kalam/plugins/tb-ants:../ants/dist" "SLAM:../kalam/plugins/tb-slam:../slam/dist"; do
+  name=${pair%%:*}; rest=${pair#*:}; first=${rest%%:*}; second=${rest#*:}
+  eval "override=\${TB_${name}_PLUGIN_DIR:-}"
+  d=""
+  for candidate in "$override" "$first" "$second"; do
+    if [ -n "$candidate" ] && [ -f "$candidate/plugin.toml" ]; then d="$candidate"; break; fi
+  done
+  [ -n "$d" ] || { echo "note: tests/with-ants skipped -- no ${name} plugin directory" >&2; exit 0; }
+  args+=(--plugin-dir "$d")
 done
-echo "note: tests/with-ants skipped -- no tb.ants plugin directory (set TB_ANTS_PLUGIN_DIR)"
+orion-server test tests/with-ants --definitions . "${args[@]}"
