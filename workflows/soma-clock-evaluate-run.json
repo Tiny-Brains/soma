@@ -25,20 +25,14 @@
         "input": {
           "message": "soma-clock-evaluate: run ended",
           "level": "info",
-          "fields": { "queued": { "var": "temp_data.q.queued" } }
+          "fields": { "queued": { "var": "temp_data.q.rows_affected" } }
         }
       }
     },
     {
-      "id": "when_queued",
-      "condition": { ">": [{ "var": "temp_data.q.queued" }, 0] },
-      "tasks": [
-        {
-          "id": "bump_work",
-          "use": "bump",
-          "with": { "key": "gen:work" }
-        }
-      ]
+      "id": "bump_work",
+      "use": "bump",
+      "with": { "key": "gen:work" }
     }
   ]
 }

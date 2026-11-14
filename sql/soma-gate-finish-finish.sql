@@ -25,7 +25,8 @@ ev AS (
     -- the next visit from it; a duplicate or stale finish changes nothing.
     UPDATE match_evaluations e
        SET saved_map = ($12)::jsonb,
-           saved_digest = ($13)::text,
+           saved_digest = coalesce(($13)::text,
+               'sha256:' || encode(sha256(convert_to(($12)::jsonb::text, 'UTF8')), 'hex')),
            components = (SELECT (v.value ->> 'components')::jsonb
                            FROM jsonb_array_elements(($3)::jsonb) v
                           WHERE (v.value ->> 'seat')::int = 0),
@@ -33,8 +34,7 @@ ev AS (
       FROM m
      WHERE e.match_id = m.id
        AND e.committed_at IS NULL
-       AND jsonb_typeof(($12)::jsonb) = 'object'
-       AND ($13)::text IS NOT NULL
+       AND jsonb_typeof(($12)::jsonb) = 'object' 
     RETURNING e.match_id),
 f AS (INSERT INTO match_frames (match_id, turn, frame)
     SELECT m.id, m.turns, ($11)::jsonb

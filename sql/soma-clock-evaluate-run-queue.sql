@@ -39,12 +39,17 @@ WITH progressed AS (
            n.version_id, n.weights_hash, n.manifest_hash,
            sm.id AS season_map_id,
            coalesce(n.v ->> 'location', 'home') AS location_id,
-           CASE WHEN n.visit = 0 THEN NULL
+           -- A fresh visit pins an EMPTY snapshot rather than null: the runner's worldgen call has
+           -- one shape, and Orion refuses a null where an object is declared.
+           CASE WHEN n.visit = 0
+                THEN '{"format":"slam-model-map-v1","known_cells":0,"tiles":[]}'::jsonb
                 ELSE (SELECT me.saved_map FROM match_evaluations me
                        WHERE me.suite_id = n.suite_id AND me.version_id = n.version_id
                          AND me.visit = n.visit - 1 AND me.committed_at IS NOT NULL)
            END AS initial_map,
-           CASE WHEN n.visit = 0 THEN NULL
+           CASE WHEN n.visit = 0
+                THEN 'sha256:' || encode(sha256(convert_to(
+                     '{"format":"slam-model-map-v1","known_cells":0,"tiles":[]}', 'UTF8')), 'hex')
                 ELSE (SELECT me.saved_digest FROM match_evaluations me
                        WHERE me.suite_id = n.suite_id AND me.version_id = n.version_id
                          AND me.visit = n.visit - 1 AND me.committed_at IS NOT NULL)
