@@ -1,0 +1,53 @@
+{
+  "workflow_id": "soma-pub-evaluations",
+  "name": "A season's evaluation suite",
+  "description": "The published aggregate for one suite: every model version's rank, total and mean score, how many of the prescribed visits committed cleanly, and the mean calibrated components. A comparable set is the suite's own identity -- game, engine, scoring and visits -- and incomplete or struck visits are reported as `committed`/`clean` rather than averaged away. Public seasons only; a private or unknown suite is a 404.",
+  "tags": ["soma", "pub", "matches"],
+  "tasks": [
+    {
+      "id": "parse",
+      "name": "Parse payload",
+      "function": { "name": "parse_json", "input": { "source": "payload", "target": "req" } }
+    },
+    {
+      "id": "read",
+      "name": "Read the suite",
+      "function": {
+        "name": "db_read",
+        "input": {
+          "connector": "soma-db",
+          "query": { "$sql": "../sql/soma-pub-evaluations-read.sql" },
+          "params": [
+            { "var": "metadata.params.game" },
+            { "var": "metadata.params.slug" },
+            { "var": "metadata.params.suite" }
+          ],
+          "output": "temp_data.r"
+        }
+      }
+    },
+    {
+      "id": "unknown",
+      "use": "refuse",
+      "with": {
+        "when": { "!": { "var": "temp_data.r.0.body" } },
+        "status": 404,
+        "body": { "error": "unknown_evaluation" },
+        "name": "No such suite"
+      }
+    },
+    {
+      "id": "respond",
+      "name": "Respond",
+      "function": {
+        "name": "map",
+        "input": {
+          "mappings": [
+            { "path": "data.body", "logic": { "var": "temp_data.r.0.body" } },
+            { "path": "data._orion.response", "logic": { "$from": "constants.ok" } }
+          ]
+        }
+      }
+    }
+  ]
+}

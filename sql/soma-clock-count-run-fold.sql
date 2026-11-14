@@ -12,6 +12,7 @@ WITH fence AS (
       FROM fence
      WHERE m.id = ($3)::uuid AND m.status = 'finished'
        AND m.trial_version_id IS NULL
+       AND m.evaluation_suite_id IS NULL
        AND jsonb_array_length(($4)::jsonb) = m.seat_count * cardinality(m.ladders)
  RETURNING m.id, m.season_id, m.season_map_id, m.played_at
 ), board AS (

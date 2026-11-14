@@ -87,6 +87,7 @@ WITH live AS (
       JOIN matches m ON m.id = s.match_id
      WHERE m.season_id = (SELECT id FROM live)
        AND m.status IN ('pending', 'claimed', 'running', 'finished')
+       AND m.evaluation_suite_id IS NULL
      GROUP BY s.version_id
 ), w AS (
     -- No branch for a baseline in the pacing, and none may come back: it is paced like every
@@ -136,6 +137,7 @@ WITH live AS (
       JOIN models e         ON e.id = o.model_id
      WHERE m.season_id = (SELECT id FROM live) AND m.trial_version_id IS NULL
        AND m.status IN ('pending', 'claimed', 'running', 'finished')
+       AND m.evaluation_suite_id IS NULL
      GROUP BY e.owner_id
 ), wants AS (
     -- pairing.queue_share_max caps ONE OWNER'S share of the queue across every entry they hold.
@@ -172,7 +174,7 @@ WITH live AS (
       JOIN live     ON live.id = vv.season_id
      WHERE vv.status = 'active' AND e.retired_at IS NULL
 ), depth AS (
-    SELECT count(*) AS pending FROM matches WHERE season_id = (SELECT id FROM live) AND status = 'pending'
+    SELECT count(*) AS pending FROM matches WHERE season_id = (SELECT id FROM live) AND status = 'pending' AND evaluation_suite_id IS NULL
 ), lanes AS (
     -- THE LANES THAT MAY PLAY THIS SEASON, read only while the idle fill is on: every live runner
     -- that plays matches, on the season's engine, heard from in the last ninety seconds (the roster
@@ -191,7 +193,8 @@ WITH live AS (
                                    ELSE (live.fleet ->> 'matches') IN ('platform', 'both') END), 0)
              - (SELECT count(*) FROM matches m
                  WHERE m.engine_digest = live.engine_digest
-                   AND m.status IN ('pending', 'claimed', 'running'))
+                   AND m.status IN ('pending', 'claimed', 'running')
+                   AND m.evaluation_suite_id IS NULL)
              - lim.headroom, 0) AS spare
       FROM live CROSS JOIN lim
      WHERE lim.fill_games IS NOT NULL
@@ -227,6 +230,7 @@ WITH live AS (
      WHERE (SELECT n FROM room) > 0
        AND w.want > 0
        AND m.season_id = (SELECT id FROM live) AND m.status IN ('finished', 'rated')
+       AND m.evaluation_suite_id IS NULL
      GROUP BY s.version_id, m.season_map_id
 )
 SELECT json_build_object(

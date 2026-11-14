@@ -1,0 +1,44 @@
+{
+  "workflow_id": "soma-clock-evaluate-run",
+  "name": "Clock: queue evaluation visits",
+  "description": "Queues the next visit of every live evaluation suite for every active version. A suite is an ordered set of visits; a version starts visit n+1 only after visit n committed, and carries that visit's saved map as its initial map. The run is an ordinary one-seat match with `evaluation_suite_id` set, so the existing lease, claim token, start and finish gates apply unchanged and count ignores it. The unique (suite, version, visit) constraint makes a second tick harmless.",
+  "tags": ["soma", "clock", "matches"],
+  "condition": true,
+  "tasks": [
+    {
+      "id": "queue",
+      "name": "Queue every ready visit",
+      "function": {
+        "name": "db_write",
+        "input": {
+          "connector": "soma-db",
+          "query": { "$sql": "../sql/soma-clock-evaluate-run-queue.sql" },
+          "output": "temp_data.q"
+        }
+      }
+    },
+    {
+      "id": "log",
+      "name": "One line for the run",
+      "function": {
+        "name": "log",
+        "input": {
+          "message": "soma-clock-evaluate: run ended",
+          "level": "info",
+          "fields": { "queued": { "var": "temp_data.q.queued" } }
+        }
+      }
+    },
+    {
+      "id": "when_queued",
+      "condition": { ">": [{ "var": "temp_data.q.queued" }, 0] },
+      "tasks": [
+        {
+          "id": "bump_work",
+          "use": "bump",
+          "with": { "key": "gen:work" }
+        }
+      ]
+    }
+  ]
+}

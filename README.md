@@ -516,7 +516,7 @@ docker/soma.toml.tmpl       the instance config, cluster mode, and every [vars] 
 .github/workflows/release.yml  a v* tag publishes the image for amd64 and arm64
 channels/soma-*.json        routes: method, path, auth, rate limits, cache
 workflows/soma-*.json       their task lists and inline SQL; each `description` carries the route's reasoning
-channels/soma-clock-*.json   the five clocks; their task lists are workflows/soma-clock-*-run.json
+channels/soma-clock-*.json   the six clocks; their task lists are workflows/soma-clock-*-run.json
 connectors/                 soma-db, soma-db-gate, soma-cache, soma-blobs (replay GET),
                             soma-blobs-gate (replay PUT), soma-models (public: upload PUT),
                             soma-models-internal (HEAD + GET), soma-models-http
@@ -524,6 +524,7 @@ shared/soma.json            constants and fragments the set references with $fro
 plugins/                    tb-rating and tb-pairing (one cargo workspace) and build.sh
 migrations/0001_init.sql    tables, constraints, shared functions, roles and grants
 migrations/0002_sessions.sql  sessions, live_sessions, notifications, notification_settings
+migrations/0003_evaluation.sql  one-seat evaluation matches, suites, saved maps and score components
 sql/                        every statement over ~240 characters, one file each; the workflows
                             name them with {"$sql": "../sql/<name>.sql"} and compile inlines them
 scripts/load-package.sh     compile and apply a working copy into a running node; --prune retires

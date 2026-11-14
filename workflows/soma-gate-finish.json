@@ -28,7 +28,9 @@
             { "var": "data.req.orion_version" },
             { "var": "data.req.replay_key" },
             { "var": "metadata.auth.claims.sub" },
-            { "var": "data.req.frame" }
+            { "var": "data.req.frame" },
+            { "var": "data.req.model_map" },
+            { "var": "data.req.saved_map.output_digest" }
           ],
           "output": "temp_data.wrote"
         }

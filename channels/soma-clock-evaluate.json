@@ -1,0 +1,16 @@
+{
+  "channel_id": "soma-clock-evaluate",
+  "name": "soma-clock-evaluate",
+  "description": "Queues the next visit of every live evaluation suite for every active version, in order, carrying each visit's saved map forward.",
+  "tags": ["soma", "clock", "matches"],
+  "channel_type": "async",
+  "protocol": "cron",
+  "workflow_id": "soma-clock-evaluate-run",
+  "transport_config": {
+    "schedule": "*/30 * * * * *",
+    "timezone": "UTC",
+    "misfire_policy": "latest",
+    "concurrency": { "policy": "forbid", "key": "evaluate" }
+  },
+  "config": { "timeout_ms": 60000, "tracing": { "$from": "constants.clock_tracing" } }
+}
