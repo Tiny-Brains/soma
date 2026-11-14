@@ -22,7 +22,9 @@ WITH m AS (UPDATE matches
     RETURNING id, turns),
 ev AS (
     -- THE SAVED MAP, written only under the same finished row and only once. The scheduler pins
-    -- the next visit from it; a duplicate or stale finish changes nothing.
+    -- the next visit from it; a duplicate or stale finish changes nothing. A seat that struck is
+    -- NOT committed: the local runner refuses the same run, and committing it would advance the
+    -- visit past a run that produced no usable map -- and with it the retry that should replace it.
     UPDATE match_evaluations e
        SET saved_map = ($12)::jsonb,
            saved_digest = coalesce(($13)::text,
@@ -34,7 +36,10 @@ ev AS (
       FROM m
      WHERE e.match_id = m.id
        AND e.committed_at IS NULL
-       AND jsonb_typeof(($12)::jsonb) = 'object' 
+       AND jsonb_typeof(($12)::jsonb) = 'object'
+       AND EXISTS (SELECT 1 FROM jsonb_array_elements(($3)::jsonb) v
+                    WHERE (v.value ->> 'seat')::int = 0
+                      AND coalesce((v.value ->> 'strikes')::int, 0) = 0)
     RETURNING e.match_id),
 f AS (INSERT INTO match_frames (match_id, turn, frame)
     SELECT m.id, m.turns, ($11)::jsonb

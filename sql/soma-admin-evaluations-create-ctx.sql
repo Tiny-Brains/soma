@@ -11,6 +11,7 @@ SELECT json_build_object(
     'valid', coalesce((
         SELECT jsonb_typeof(($4)::jsonb) = 'array'
            AND jsonb_array_length(($4)::jsonb) > 0
+           AND coalesce(($5)::int, 2) BETWEEN 0 AND 10
            AND NOT EXISTS (
                SELECT 1 FROM jsonb_array_elements(($4)::jsonb) v
                 WHERE jsonb_typeof(v -> 'map_id') <> 'string'

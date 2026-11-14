@@ -10,24 +10,37 @@ WITH suite AS (
        AND se.visibility = 'public'
        AND es.closed_at IS NULL
 ), runs AS (
-    SELECT me.version_id, me.visit, me.committed_at, me.initial_digest, me.saved_digest,
+    -- ONE ROW PER VISIT: the committed attempt if there is one, else the latest attempt. A retry
+    -- never adds a second visit to the aggregate.
+    SELECT DISTINCT ON (me.version_id, me.visit)
+           me.version_id, me.visit, me.attempt, me.committed_at, me.initial_digest, me.saved_digest,
            m.status, m.reason, m.turns, m.replay_key,
            ms.score, ms.strikes, ms.components
       FROM suite s
       JOIN match_evaluations me ON me.suite_id = s.id
       JOIN matches m ON m.id = me.match_id
-      JOIN match_seats ms ON ms.match_id = m.id AND ms.seat = 0
+      -- LEFT, not inner: an attempt row with no seat is still a visit, and dropping it would remove
+      -- it from the denominator rather than report it uncommitted.
+      LEFT JOIN match_seats ms ON ms.match_id = m.id AND ms.seat = 0
+     ORDER BY me.version_id, me.visit,
+              (me.committed_at IS NOT NULL) DESC, me.attempt DESC
 ), per AS (
     SELECT r.version_id,
            count(*)::int AS visits,
            count(*) FILTER (WHERE r.committed_at IS NOT NULL)::int AS committed,
-           count(*) FILTER (WHERE r.status = 'finished' AND coalesce(r.strikes, 0) = 0)::int AS clean,
-           coalesce(sum(r.score), 0)::bigint AS total,
-           coalesce(floor(avg(r.score)), 0)::bigint AS mean,
-           avg((r.components ->> 'coverage_ppm')::numeric) AS coverage_ppm,
-           avg((r.components ->> 'mapping_ppm')::numeric) AS mapping_ppm,
-           avg((r.components ->> 'energy_ppm')::numeric) AS energy_ppm,
-           avg((r.components ->> 'time_ppm')::numeric) AS time_ppm
+           count(*) FILTER (WHERE r.committed_at IS NOT NULL
+                              AND r.status = 'finished'
+                              AND coalesce(r.strikes, 0) = 0)::int AS clean,
+           coalesce(sum(r.score) FILTER (WHERE r.committed_at IS NOT NULL), 0)::bigint AS total,
+           coalesce(floor(avg(r.score) FILTER (WHERE r.committed_at IS NOT NULL)), 0)::bigint AS mean,
+           avg((r.components ->> 'coverage_ppm')::numeric)
+               FILTER (WHERE r.committed_at IS NOT NULL) AS coverage_ppm,
+           avg((r.components ->> 'mapping_ppm')::numeric)
+               FILTER (WHERE r.committed_at IS NOT NULL) AS mapping_ppm,
+           avg((r.components ->> 'energy_ppm')::numeric)
+               FILTER (WHERE r.committed_at IS NOT NULL) AS energy_ppm,
+           avg((r.components ->> 'time_ppm')::numeric)
+               FILTER (WHERE r.committed_at IS NOT NULL) AS time_ppm
       FROM runs r
      GROUP BY r.version_id
 ), ranked AS (

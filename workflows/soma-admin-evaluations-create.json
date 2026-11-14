@@ -1,7 +1,7 @@
 {
   "workflow_id": "soma-admin-evaluations-create",
   "name": "Create an evaluation suite",
-  "description": "Platform admin only. A suite is the comparable set for a one-seat game: a slug, a scoring version, a seed root and an ordered list of visits. Every visit names an enabled board in this season and a location; the scheduler resolves the board and carries each visit's saved map to the next. The slug is immutable and unique per season; a scoring or scenario change is a new suite, which starts with no inherited maps. 404 for an unknown season, 409 for the close or a taken slug, 422 for visits the season cannot play.",
+  "description": "Platform admin only. A suite is the comparable set for a one-seat game: a slug, a scoring version, a seed root and an ordered list of visits. Every visit names an enabled board in this season and a location; the scheduler resolves the board and carries each visit's saved map to the next. The slug is immutable and unique per season; a scoring or scenario change is a new suite, which starts with no inherited maps. `retry_max` (default 2, 0-10) bounds how many extra attempts a failed visit may take from its first pinned map. 404 for an unknown season, 409 for the close or a taken slug, 422 for visits the season cannot play.",
   "tags": ["soma", "admin", "matches"],
   "tasks": [
     {
@@ -25,7 +25,8 @@
             { "var": "metadata.params.game" },
             { "var": "metadata.params.slug" },
             { "var": "data.req.slug" },
-            { "var": "data.req.visits" }
+            { "var": "data.req.visits" },
+            { "var": "data.req.retry_max" }
           ],
           "output": "temp_data.ctx"
         }
@@ -69,7 +70,7 @@
         "status": 422,
         "body": {
           "error": "evaluation_invalid",
-          "detail": "visits must be a nonempty array of {map_id, location, seed}; every map_id must be an enabled board of this season."
+          "detail": "visits must be a nonempty array of {map_id, location, seed}; every map_id must be an enabled board of this season; retry_max, when given, is 0-10."
         },
         "name": "Visits the season can play"
       }
@@ -88,7 +89,8 @@
             { "var": "data.req.slug" },
             { "var": "data.req.scoring" },
             { "var": "data.req.seed" },
-            { "var": "data.req.visits" }
+            { "var": "data.req.visits" },
+            { "var": "data.req.retry_max" }
           ],
           "output": "temp_data.inserted"
         }

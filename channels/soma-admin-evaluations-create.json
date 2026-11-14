@@ -1,7 +1,7 @@
 {
   "channel_id": "soma-admin-evaluations-create",
   "name": "soma-admin-evaluations-create",
-  "description": "Create a one-seat evaluation suite: scoring identity, seed root and ordered visits.",
+  "description": "Create a one-seat evaluation suite: scoring identity, seed root, ordered visits and the retry bound.",
   "tags": ["soma", "admin", "matches"],
   "channel_type": "sync",
   "protocol": "rest",

@@ -5,6 +5,7 @@ SELECT json_build_object(
     'seed', es.seed,
     'engine_digest', es.engine_digest,
     'visits', es.visits,
+    'retry_max', es.retry_max,
     'created_at', es.created_at
 ) AS body
   FROM evaluation_suites es

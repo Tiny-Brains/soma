@@ -1,7 +1,7 @@
 {
   "workflow_id": "soma-clock-evaluate-run",
   "name": "Clock: queue evaluation visits",
-  "description": "Queues the next visit of every live evaluation suite for every active version. A suite is an ordered set of visits; a version starts visit n+1 only after visit n committed, and carries that visit's saved map as its initial map. The run is an ordinary one-seat match with `evaluation_suite_id` set, so the existing lease, claim token, start and finish gates apply unchanged and count ignores it. The unique (suite, version, visit) constraint makes a second tick harmless.",
+  "description": "Queues the next visit of every live evaluation suite for every active version. A suite is an ordered set of visits; a version starts visit n+1 only after visit n committed, and carries that visit's saved map as its initial map. A visit whose latest attempt failed or struck is retried with the same pinned map under a new attempt, up to the suite's retry_max, without advancing the sequence. The run is an ordinary one-seat match with `evaluation_suite_id` set, so the existing lease, claim token, start and finish gates apply unchanged and count ignores it. A pending, claimed or running attempt is never duplicated, and the unique (suite, version, visit, attempt) key refuses a second tick's insert.",
   "tags": ["soma", "clock", "matches"],
   "condition": true,
   "tasks": [
