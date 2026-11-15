@@ -13,7 +13,8 @@ WITH suite AS (
     -- ONE ROW PER VISIT: the committed attempt if there is one, else the latest attempt. A retry
     -- never adds a second visit to the aggregate.
     SELECT DISTINCT ON (me.version_id, me.visit)
-           me.version_id, me.visit, me.attempt, me.committed_at, me.initial_digest, me.saved_digest,
+           me.version_id, me.visit, me.match_id, me.attempt, me.committed_at,
+           me.initial_digest, me.saved_digest,
            m.status, m.reason, m.turns, m.replay_key,
            ms.score, ms.strikes, ms.components
       FROM suite s
@@ -72,7 +73,24 @@ SELECT json_build_object(
                 'mapping_ppm', r.mapping_ppm,
                 'energy_ppm', r.energy_ppm,
                 'time_ppm', r.time_ppm
-            )
+            ),
+            -- One entry per visit, so a standings page can open the run that produced the number:
+            -- the public match route answers an evaluation by id and hands back its replay URL.
+            'runs', coalesce((
+                SELECT json_agg(json_build_object(
+                    'visit', v.visit,
+                    'match_id', v.match_id,
+                    'attempt', v.attempt,
+                    'committed', v.committed_at IS NOT NULL,
+                    'status', v.status,
+                    'reason', v.reason,
+                    'turns', v.turns,
+                    'score', v.score,
+                    'components', v.components
+                ) ORDER BY v.visit)
+                  FROM runs v
+                 WHERE v.version_id = r.version_id
+            ), '[]'::json)
         ) ORDER BY r.rank)
         FROM ranked r
         JOIN model_versions mv ON mv.id = r.version_id

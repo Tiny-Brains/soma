@@ -1,0 +1,49 @@
+{
+  "workflow_id": "soma-pub-evaluations-list",
+  "name": "A season's evaluation suites",
+  "description": "The open evaluation suites of a public season: each suite's slug, scoring identity, seed, visit count and retry bound. It is how a standings page finds a suite, because the aggregate route is per suite and a slug is not guessable. Closed suites (a comparable set that was reset) and private seasons answer 404.",
+  "tags": ["soma", "pub", "matches"],
+  "tasks": [
+    {
+      "id": "parse",
+      "name": "Parse payload",
+      "function": { "name": "parse_json", "input": { "source": "payload", "target": "req" } }
+    },
+    {
+      "id": "read",
+      "name": "Read the suites",
+      "function": {
+        "name": "db_read",
+        "input": {
+          "connector": "soma-db",
+          "query": { "$sql": "../sql/soma-pub-evaluations-list-read.sql" },
+          "params": [{ "var": "metadata.params.game" }, { "var": "metadata.params.slug" }],
+          "output": "temp_data.r"
+        }
+      }
+    },
+    {
+      "id": "unknown",
+      "use": "refuse",
+      "with": {
+        "when": { "!": { "var": "temp_data.r.0.body" } },
+        "status": 404,
+        "body": { "error": "unknown_season" },
+        "name": "No such public season"
+      }
+    },
+    {
+      "id": "respond",
+      "name": "Respond",
+      "function": {
+        "name": "map",
+        "input": {
+          "mappings": [
+            { "path": "data.body", "logic": { "var": "temp_data.r.0.body" } },
+            { "path": "data._orion.response", "logic": { "$from": "constants.ok" } }
+          ]
+        }
+      }
+    }
+  ]
+}
