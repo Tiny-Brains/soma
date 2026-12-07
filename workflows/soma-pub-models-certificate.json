@@ -1,7 +1,7 @@
 {
   "workflow_id": "soma-pub-models-certificate",
   "name": "A model's certificate",
-  "description": "A model's closed-season certificate, addressed by model id alone (and optional ?season=<slug>). Issued only once the season is closed, for the model's final active version in that season. When the model exists but no closed season with an active version exists yet, answers 200 with issued=false so the certificate page can show a pending message. 404 for an unknown model or unknown season.",
+  "description": "A model's closed-season certificate, addressed by model id alone (and optional ?season=<slug>). Reads public versions in visible seasons, picks the final active version (baselines included while active, never when disabled) in the requested or latest closed season, and computes standings through model_ratings() (recorded season_version_ratings first, never re-ranking a closed season). record sums all versions of the model on Open in that season to match /v1/models/{id}/season. Answers 200 with issued=false (live season first) when no closed active version exists yet; 404 unknown_model for an unknown/malformed id, and 404 unknown_season when ?season= has no visible public entry for the model.",
   "tags": ["soma", "pub", "models"],
   "tasks": [
     {
@@ -11,11 +11,13 @@
         "name": "db_read",
         "input": {
           "connector": "soma-db",
-          "query": { "$sql": "../sql/soma-pub-models-certificate-query.sql" },
+          "query": { "$sql": "../sql/soma-pub-shared-models-certificate.sql" },
           "params": [
             { "var": "metadata.params.id" },
             { "var": "metadata.query.season" },
-            { "var": "metadata.vars.settled_sigma" }
+            { "var": "metadata.vars.settled_sigma" },
+            null,
+            null
           ],
           "output": "temp_data.rows"
         }
@@ -25,10 +27,20 @@
       "id": "missing",
       "use": "refuse",
       "with": {
-        "when": { "!": { "var": "temp_data.rows.0.body" } },
+        "when": { "!": { "var": "temp_data.rows.0" } },
         "status": 404,
         "body": { "error": "unknown_model" },
-        "name": "No such model or season"
+        "name": "No such model"
+      }
+    },
+    {
+      "id": "unknown_season",
+      "use": "refuse",
+      "with": {
+        "when": { "!": { "var": "temp_data.rows.0.body" } },
+        "status": 404,
+        "body": { "error": "unknown_season" },
+        "name": "No such season"
       }
     },
     {

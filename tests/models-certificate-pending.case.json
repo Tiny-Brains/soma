@@ -1,0 +1,35 @@
+{
+  "name": "models-certificate-pending: live season returns 200 issued=false with season_not_closed",
+  "workflow": "../workflows/soma-pub-models-certificate.json",
+  "input": {},
+  "metadata": {
+    "params": { "id": "11111111-1111-4111-8111-111111111111" },
+    "query": {},
+    "vars": { "settled_sigma": 3.0 }
+  },
+  "stubs": {
+    "db_read": {
+      "soma-db": [
+        {
+          "body": {
+            "issued": false,
+            "reason": "season_not_closed",
+            "model_id": "11111111-1111-4111-8111-111111111111",
+            "model": "AntNet-Mini",
+            "season": "live-season-1",
+            "season_name": "Live Season 1",
+            "season_closed_at": null,
+            "certificates": []
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "data._orion.response.status": 200,
+    "data.body.issued": false,
+    "data.body.reason": "season_not_closed",
+    "data.body.season": "live-season-1"
+  },
+  "expect_tasks": ["query", "respond"]
+}

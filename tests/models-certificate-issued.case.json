@@ -17,6 +17,7 @@
             "model": "AntNet-Mini",
             "version": 2,
             "class": "mini",
+            "certificates": ["demo-season-1"],
             "record": { "played": 48, "won": 31, "drawn": 5, "lost": 12 }
           }
         }
@@ -27,6 +28,8 @@
     "data._orion.response.status": 200,
     "data.body.issued": true,
     "data.body.version": 2,
-    "data.body.record.played": 48
-  }
+    "data.body.record.played": 48,
+    "data.body.certificates.0": "demo-season-1"
+  },
+  "expect_tasks": ["query", "respond"]
 }
