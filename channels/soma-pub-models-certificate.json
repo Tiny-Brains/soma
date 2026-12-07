@@ -1,0 +1,18 @@
+{
+  "channel_id": "soma-pub-models-certificate",
+  "name": "soma-pub-models-certificate",
+  "description": "A model's closed-season certificate. hot_cache.",
+  "tags": ["soma", "pub", "models"],
+  "channel_type": "sync",
+  "protocol": "rest",
+  "methods": ["GET"],
+  "route_pattern": "/v1/models/{id}/certificate",
+  "workflow_id": "soma-pub-models-certificate",
+  "config": {
+    "request": { "$from": "constants.payload_body" },
+    "response": { "$from": "constants.shaped" },
+    "timeout_ms": 10000,
+    "rate_limit": { "$from": "constants.public_rate" },
+    "cache": { "$from": "constants.hot_cache", "namespaces": ["ladder", "season"] }
+  }
+}

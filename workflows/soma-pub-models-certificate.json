@@ -1,0 +1,48 @@
+{
+  "workflow_id": "soma-pub-models-certificate",
+  "name": "A model's certificate",
+  "description": "A model's closed-season certificate, addressed by model id alone (and optional ?season=<slug>). Issued only once the season is closed, for the model's final active version in that season. When the model exists but no closed season with an active version exists yet, answers 200 with issued=false so the certificate page can show a pending message. 404 for an unknown model or unknown season.",
+  "tags": ["soma", "pub", "models"],
+  "tasks": [
+    {
+      "id": "query",
+      "name": "Query",
+      "function": {
+        "name": "db_read",
+        "input": {
+          "connector": "soma-db",
+          "query": { "$sql": "../sql/soma-pub-models-certificate-query.sql" },
+          "params": [
+            { "var": "metadata.params.id" },
+            { "var": "metadata.query.season" },
+            { "var": "metadata.vars.settled_sigma" }
+          ],
+          "output": "temp_data.rows"
+        }
+      }
+    },
+    {
+      "id": "missing",
+      "use": "refuse",
+      "with": {
+        "when": { "!": { "var": "temp_data.rows.0.body" } },
+        "status": 404,
+        "body": { "error": "unknown_model" },
+        "name": "No such model or season"
+      }
+    },
+    {
+      "id": "respond",
+      "name": "Respond",
+      "function": {
+        "name": "map",
+        "input": {
+          "mappings": [
+            { "path": "data.body", "logic": { "var": "temp_data.rows.0.body" } },
+            { "path": "data._orion.response", "logic": { "$from": "constants.ok" } }
+          ]
+        }
+      }
+    }
+  ]
+}
