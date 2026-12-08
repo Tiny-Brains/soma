@@ -109,6 +109,7 @@ channels add a per-principal quota.
 | GET | `/v1/models` | Session | The caller's versions with ratings and ranks; `?game=` |
 | GET · PATCH | `/v1/models/{id}` | Public · Session | An entry and its versions · `{name, retired}` |
 | GET | `/v1/models/{id}/season` | Public | Record, last five, best win and worst loss on Open, rank now and a week ago |
+| GET | `/v1/models/{id}/certificate` | Public | `?season=`: closed-season certificate (`issued: true` for final active version, with leaderboard `rank`/`field`, best non-baseline entry per owner `place`/`of`, full-season Open `record`, `model_ratings()`, `season_podium` and `certificates`; else `issued: false`, live season first); 404 `unknown_model` / `unknown_season` |
 | GET | `/v1/models/{id}/rivals` | Public | Per opposing model this season: played, won, lost; most losses first; `limit` ≤ 100 |
 | GET · PUT | `/v1/models/{id}/story` | Public · Session | The approved story (`title`, `body`, `featured`, `updated_at`), 404 while none is public · `{title, body}` (≤ 80, ≤ 20,000) replaces it, or holds it on a listed word while the public keeps the old text; 400 `story_invalid` (a one-line title ≤ 80, text 1–20,000); the owner, or an admin for a baseline's |
 | PATCH | `/v1/versions/{id}` | Session | `{note}` (≤ 120, blank clears); 422 `note_word_listed` |

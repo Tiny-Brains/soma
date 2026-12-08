@@ -1,0 +1,33 @@
+{
+  "name": "models-certificate-private: signed-in member private route passes session viewer claims",
+  "workflow": "../workflows/soma-user-private-models-certificate.json",
+  "input": {},
+  "metadata": {
+    "auth": { "claims": { "sub": "u1", "sid": "s1" } },
+    "params": { "id": "11111111-1111-4111-8111-111111111111" },
+    "query": { "season": "private-cup" },
+    "vars": { "settled_sigma": 3.0 }
+  },
+  "stubs": {
+    "db_read": {
+      "soma-db": [
+        {
+          "body": {
+            "issued": true,
+            "model_id": "11111111-1111-4111-8111-111111111111",
+            "model": "AntNet-Mini",
+            "season": "private-cup",
+            "certificates": ["private-cup"],
+            "record": { "played": 20, "won": 14, "drawn": 2, "lost": 4 }
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "data._orion.response.status": 200,
+    "data.body.issued": true,
+    "data.body.season": "private-cup"
+  },
+  "expect_tasks": ["query", "respond"]
+}
