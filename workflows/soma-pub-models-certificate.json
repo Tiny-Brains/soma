@@ -1,7 +1,7 @@
 {
   "workflow_id": "soma-pub-models-certificate",
   "name": "A model's certificate",
-  "description": "A model's closed-season certificate, addressed by model id alone (and optional ?season=<slug>). Reads public versions in visible seasons, picks the final active version (baselines included while active, never when disabled) in the requested or latest closed season, and computes standings through model_ratings() (recorded season_version_ratings first, never re-ranking a closed season). record sums all versions of the model on Open in that season to match /v1/models/{id}/season. Answers 200 with issued=false (live season first) when no closed active version exists yet; 404 unknown_model for an unknown/malformed id, and 404 unknown_season when ?season= has no visible public entry for the model.",
+  "description": "A model's closed-season certificate, addressed by model id alone (and optional ?season=<slug>). Reads public versions in visible seasons, picks the final active version (active baselines receive unranked certificates and are excluded from both fields) in the requested or latest closed season, and computes standings through model_ratings() (recorded season_version_ratings first, never re-ranking a closed season). record sums all versions of the model on Open in that season to match /v1/models/{id}/season. Answers 200 with issued=false (live season first) when no closed active version exists yet; 404 unknown_model for an unknown/malformed id, and 404 unknown_season when ?season= has no visible public entry for the model.",
   "tags": ["soma", "pub", "models"],
   "tasks": [
     {
