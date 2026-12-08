@@ -6,7 +6,7 @@
 -- Reads entered public versions (version_public) in visible seasons (season_visible), picks the
 -- final active version in the requested (or latest) closed season, and reads standings through
 -- model_ratings() (from season_version_ratings when recorded, never re-ranking a closed season
--- with ladder_standings()). Active baselines receive an unranked certificate.
+-- with ladder_standings()). Active baselines keep their ladder rank and have no owner place.
 -- `record` sums all versions of the model in that season on Open so it matches /models/{id}/season.
 -- When ?season=$2 is set and the model has no visible public entry there, body is NULL so the
 -- workflow answers 404 unknown_season; when the model id is unknown or malformed (try_uuid), no
@@ -43,15 +43,22 @@ rated AS (
                p.version_id,
                coalesce((p.rules -> 'rating' ->> 'settled_sigma')::float8, ($3)::float8)) AS ratings
       FROM pick p ),
--- Keep the saved order and model_ratings' treatment of versions outside the per-owner cap.
--- Only baselines ahead of the model affect rank. Every baseline affects the field size.
-baselines AS (
-    SELECT st.ladder, st.rank
+-- The podium takes each non-baseline owner's best entry on each ladder.
+-- Use the sealed order so a second model keeps its leaderboard rank but has no owner place.
+-- A capped entry can have a hypothetical rank in model_ratings but no sealed row.
+standings AS (
+    SELECT st.ladder, st.version_id, st.owner_id, st.rank
       FROM pick p
      CROSS JOIN LATERAL season_record_latest(p.season_id) rec
       JOIN season_standings st ON st.season_id = rec.season_id AND st.revision = rec.revision
-     WHERE st.ladder IN ('open', p.weight_class)
-       AND (st.entry ->> 'baseline')::boolean ),
+     WHERE st.ladder IN ('open', p.weight_class) ),
+owner_places AS (
+    SELECT best.ladder, best.version_id,
+           row_number() OVER (PARTITION BY best.ladder ORDER BY best.rank) AS place
+      FROM (SELECT DISTINCT ON (st.ladder, st.owner_id) st.ladder, st.version_id, st.rank
+              FROM standings st
+              JOIN users u ON u.id = st.owner_id AND u.role <> 'baseline'
+             ORDER BY st.ladder, st.owner_id, st.rank) best ),
 pending AS (
     SELECT season_id, slug, name, closed_at
       FROM entered
@@ -103,11 +110,12 @@ SELECT CASE
                         JOIN ratings rt ON rt.version_id = mv.id AND rt.ladder = 'open'
                        WHERE mv.model_id = e.id AND mv.season_id = r.season_id),
                     'open', json_build_object(
-                        'rank',         CASE WHEN NOT e.baseline THEN (r.ratings -> 'open' ->> 'rank')::int
-                                        - (SELECT count(*) FROM baselines b
-                                            WHERE b.ladder = 'open' AND b.rank < (r.ratings -> 'open' ->> 'rank')::int) END,
-                        'field',        greatest(0, (r.ratings -> 'open' ->> 'field')::int
-                                        - (SELECT count(*) FROM baselines b WHERE b.ladder = 'open')),
+                        'rank',         (SELECT st.rank FROM standings st
+                                          WHERE st.ladder = 'open' AND st.version_id = r.version_id),
+                        'field',        (SELECT count(*) FROM standings st WHERE st.ladder = 'open'),
+                        'place',        (SELECT op.place FROM owner_places op
+                                          WHERE op.ladder = 'open' AND op.version_id = r.version_id),
+                        'of',           (SELECT count(*) FROM owner_places op WHERE op.ladder = 'open'),
                         'rating',       (r.ratings -> 'open' -> 'rating'),
                         'mu',           (r.ratings -> 'open' -> 'mu'),
                         'sigma',        (r.ratings -> 'open' -> 'sigma'),
@@ -117,11 +125,12 @@ SELECT CASE
                                             AND sp.version_id = r.version_id)),
                     'class_standing', CASE WHEN r.weight_class IS NOT NULL THEN json_build_object(
                         'ladder',       r.weight_class::text,
-                        'rank',         CASE WHEN NOT e.baseline THEN (r.ratings -> r.weight_class::text ->> 'rank')::int
-                                        - (SELECT count(*) FROM baselines b
-                                            WHERE b.ladder = r.weight_class AND b.rank < (r.ratings -> r.weight_class::text ->> 'rank')::int) END,
-                        'field',        greatest(0, (r.ratings -> r.weight_class::text ->> 'field')::int
-                                        - (SELECT count(*) FROM baselines b WHERE b.ladder = r.weight_class)),
+                        'rank',         (SELECT st.rank FROM standings st
+                                          WHERE st.ladder = r.weight_class AND st.version_id = r.version_id),
+                        'field',        (SELECT count(*) FROM standings st WHERE st.ladder = r.weight_class),
+                        'place',        (SELECT op.place FROM owner_places op
+                                          WHERE op.ladder = r.weight_class AND op.version_id = r.version_id),
+                        'of',           (SELECT count(*) FROM owner_places op WHERE op.ladder = r.weight_class),
                         'podium_place', (SELECT sp.place FROM season_podium sp
                                           WHERE sp.season_id = r.season_id AND sp.ladder = r.weight_class
                                             AND sp.version_id = r.version_id)) END)
