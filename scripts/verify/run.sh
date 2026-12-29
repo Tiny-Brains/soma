@@ -219,9 +219,9 @@ print(f"  {len(out)} shipped statement(s) read from the workflows that ship them
 PY
 
 psql -d postgres -q -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS $SCRATCH" -c "CREATE DATABASE $SCRATCH"
-cat "$MIGRATIONS/0001_init.sql" "$MIGRATIONS/0002_sessions.sql" \
+cat "$MIGRATIONS"/*.sql \
   | psql -d "$SCRATCH" -q -v ON_ERROR_STOP=1
-echo "migrations 0001+0002: OK"
+echo "migrations 0001 through 0005: OK"
 
 echo "===== the walk ====="
 cat "$SHIPPED" statements.sql scenario.sql | psql -d "$SCRATCH" 2>&1 | strip
@@ -246,7 +246,7 @@ rm -f race1_hold.log race2_hold.log
 # exactly its execution columns, run rather than asserted.
 echo "===== the deployed schema: migrations alone ====="
 psql -d postgres -q -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS $DEPLOYED" -c "CREATE DATABASE $DEPLOYED"
-cat "$MIGRATIONS/0001_init.sql" "$MIGRATIONS/0002_sessions.sql" \
+cat "$MIGRATIONS"/*.sql \
   | psql -d "$DEPLOYED" -q -v ON_ERROR_STOP=1
 psql -d "$DEPLOYED" -q -v ON_ERROR_STOP=1 <<'SQL'
 \pset footer off

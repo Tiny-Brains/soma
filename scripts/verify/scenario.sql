@@ -111,6 +111,28 @@ SELECT id AS m42 FROM matches WHERE seed = 42 \gset
 SELECT id AS m43 FROM matches WHERE seed = 43 \gset
 SELECT id AS m46 FROM matches WHERE seed = 46 \gset
 
+-- Pause the fixture game with pending matches. The same runner must be able
+-- to claim again after re-enabling, without recreating any match.
+\set ON_ERROR_STOP on
+BEGIN;
+UPDATE games SET enabled = false WHERE slug = 'ants';
+SET LOCAL ROLE runner_gate;
+EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-000000000001', 60, 'c1000000-0000-0000-0000-000000000001');
+RESET ROLE;
+DO $$ BEGIN
+    ASSERT EXISTS (SELECT FROM matches WHERE status = 'pending');
+    ASSERT NOT EXISTS (SELECT FROM matches WHERE status = 'claimed');
+END $$;
+UPDATE games SET enabled = true WHERE slug = 'ants';
+SET LOCAL ROLE runner_gate;
+EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-000000000001', 60, 'c1000000-0000-0000-0000-000000000001');
+RESET ROLE;
+DO $$ BEGIN
+    ASSERT (SELECT count(*) FROM matches WHERE status = 'claimed') = 1;
+END $$;
+ROLLBACK;
+\set ON_ERROR_STOP off
+
 \echo '--- kalam: reap (expect 0); nothing in flight yet (expect f); claim ONE row, trials first (expect 1)'
 EXECUTE k_reap;
 EXECUTE k_in_flight;

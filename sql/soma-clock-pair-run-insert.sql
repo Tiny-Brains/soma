@@ -4,7 +4,8 @@ WITH season AS (
     -- or a season no longer live, and nothing is inserted.
     SELECT s.id, s.game_id, s.engine_digest, s.rules
       FROM seasons s
-     WHERE s.id = ($2)::uuid AND s.closed_at IS NULL
+     WHERE EXISTS (SELECT 1 FROM games g WHERE g.id = s.game_id AND g.enabled)
+    AND s.id = ($2)::uuid AND s.closed_at IS NULL
 ), board AS (
     -- THE BOARD DECIDES THE SEAT COUNT, and the statement reads it rather than trusting the plan:
     -- an enabled map of THIS season, or nothing is inserted. A board disabled between pair's

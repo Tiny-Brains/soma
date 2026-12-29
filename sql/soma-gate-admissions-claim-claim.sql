@@ -5,7 +5,8 @@ WITH pick AS MATERIALIZED (
     AND v.status = 'testing'
     JOIN seasons se ON se.id = v.season_id
     JOIN live_runners lr ON lr.id = ($1)::uuid
-    WHERE a.report IS NULL
+    WHERE EXISTS (SELECT 1 FROM games g WHERE g.id = v.game_id AND g.enabled)
+    AND a.report IS NULL
     AND (a.lease_expires_at IS NULL
         OR a.lease_expires_at < now())
     AND a.attempts < ($4)::int

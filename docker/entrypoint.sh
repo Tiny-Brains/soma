@@ -274,7 +274,21 @@ SQL
       echo "    $(basename "$f")"
     done
     record_schema_digest "$want"
+  elif [ "$have" = "$(cat "$MIGRATIONS"/000[1234]_*.sql | sha256sum | cut -d' ' -f1)" ] &&
+       [ "$want" = "$(cat "$MIGRATIONS"/000[12345]_*.sql | sha256sum | cut -d' ' -f1)" ]; then
+    # Only the exact previous schema can take this additive upgrade. Commit the
+    # digest with the column so a failed upgrade never marks the database current.
+    echo "==> adding game availability"
+    psql -X "$DB" -v ON_ERROR_STOP=1 -v d="$want" --single-transaction \
+      -f "$MIGRATIONS/0005_game_availability.sql" -f - <<'SQL'
+INSERT INTO public.soma_schema (singleton, digest) VALUES (true, :'d')
+ON CONFLICT (singleton) DO UPDATE SET digest = EXCLUDED.digest, applied_at = now();
+SQL
   elif [ -z "$have" ]; then
+    if [ "$(psql -X "$DB" -At -c "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='games' AND column_name='enabled'")" != 1 ]; then
+      echo "REFUSED: unversioned database lacks games.enabled. Verify the schema before upgrading." >&2
+      exit 1
+    fi
     # A database from before digests were recorded: the schema cannot be checked after the fact, so
     # it is ADOPTED -- once, loudly -- rather than refused.
     echo "==> the schema is present but carries no digest; adopting ${want%${want#????????}}... as applied"
@@ -335,8 +349,8 @@ SQL
 
   # The game row, when this database has none. The digest is declared below either way.
   psql_db -v g="$GAME" -v d="$digest" <<'SQL'
-INSERT INTO games (slug, name, active_engine_digest)
-VALUES (:'g', initcap(:'g'), :'d')
+INSERT INTO games (slug, name, active_engine_digest, enabled)
+VALUES (:'g', initcap(:'g'), :'d', :'g' <> 'slam')
 ON CONFLICT (slug) DO NOTHING;
 SQL
 

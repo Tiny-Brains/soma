@@ -1,7 +1,7 @@
 WITH se AS (
     SELECT s.id, s.game_id, s.closed_at, g.slug AS game
       FROM seasons s JOIN games g ON g.id = s.game_id
-     WHERE g.slug = ($1)::text AND s.slug = ($2)::text
+     WHERE g.enabled AND g.slug = ($1)::text AND s.slug = ($2)::text
 )
 SELECT json_build_object(
     'season', EXISTS (SELECT 1 FROM se),

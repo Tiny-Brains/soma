@@ -68,4 +68,4 @@ SELECT coalesce(me.live, false) AS session_ok, json_build_object( 'season', s.sl
 FROM games g
 LEFT JOIN me ON true
 LEFT JOIN current_season(g.id, nullif(($9)::text, '')) s ON true
-WHERE g.slug = ($1)::text
+WHERE g.enabled AND g.slug = ($1)::text

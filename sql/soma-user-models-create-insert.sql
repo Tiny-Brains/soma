@@ -10,7 +10,7 @@ SELECT ($1)::uuid, g.id, btrim(($3)::text)
 FROM games g
 JOIN live_sessions ls ON ls.sid = ($4)::uuid
 AND ls.user_id = ($1)::uuid
-WHERE g.slug = ($2)::text
+WHERE g.enabled AND g.slug = ($2)::text
 AND btrim(($3)::text) <> ''
 AND length(btrim(($3)::text)) <= 64
 AND NOT EXISTS (SELECT 1
