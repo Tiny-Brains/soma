@@ -180,8 +180,10 @@ if [ "$ROLE" = "admin" ]; then
   check 400 "PATCH ../seasons/{slug} (rename)"   -X PATCH "${C[@]}" -H 'content-type: application/json' -d '{"name":"Other"}' "$BASE/v1/games/$GAME/seasons/$SEASON"
   check 400 "POST /v1/games/../seasons (no name)" -X POST "${C[@]}" -H 'content-type: application/json' \
             -d '{"submissions_open_at":"2030-01-01T00:00:00Z","submissions_close_at":"2030-03-01T00:00:00Z"}' "$BASE/v1/games/$GAME/seasons"
-  check 409 "POST /v1/games/../seasons"          -X POST "${C[@]}" -H 'content-type: application/json' \
-            -d '{"name":"Smoke 2030","submissions_open_at":"2030-01-01T00:00:00Z","submissions_close_at":"2030-03-01T00:00:00Z"}' "$BASE/v1/games/$GAME/seasons"
+  # Use an existing name so the duplicate test never creates a new season.
+  DUPLICATE=$(psql -c "SELECT json_build_object('name',s.name,'submissions_open_at','2030-01-01T00:00:00Z','submissions_close_at','2030-03-01T00:00:00Z') FROM seasons s JOIN games g ON g.id=s.game_id WHERE g.slug='$GAME' AND s.slug='$SEASON';")
+  check 409 "POST /v1/games/../seasons (duplicate)" -X POST "${C[@]}" -H 'content-type: application/json' \
+            -d "$DUPLICATE" "$BASE/v1/games/$GAME/seasons"
   check 400 "POST ../seasons/{slug}/maps (header)" -X POST "${C[@]}" -H 'content-type: application/json' -d '{"id":"x"}' "$BASE/v1/games/$GAME/seasons/$SEASON/maps"
   check 400 "PATCH ../maps/{id} (no state)"      -X PATCH "${C[@]}" -H 'content-type: application/json' -d '{}' "$BASE/v1/games/$GAME/seasons/$SEASON/maps/no-such-map"
   check 404 "PATCH ../maps/{unknown}"            -X PATCH "${C[@]}" -H 'content-type: application/json' -d '{"enabled":false}' "$BASE/v1/games/$GAME/seasons/$SEASON/maps/no-such-map"
@@ -260,8 +262,9 @@ else
   check 403 "GET  /v1/runners"                   "${C[@]}" "$BASE/v1/runners"
   check 403 "GET  /v1/admin/users"               "${C[@]}" "$BASE/v1/admin/users"
   check 403 "PATCH /v1/admin/users/{id}"         -X PATCH "${C[@]}" -H 'content-type: application/json' -d '{"role":"admin"}' "$BASE/v1/admin/users/$UID_"
+  # A category alone is a read. Request a setting change to exercise the refusal.
   check 403 "PATCH ../notification-settings (admin)" -X PATCH "${C[@]}" -H 'content-type: application/json' \
-            -d '{"category":"admin"}' "$BASE/v1/me/notification-settings"
+            -d '{"category":"admin","app":true}' "$BASE/v1/me/notification-settings"
 fi
 
 echo

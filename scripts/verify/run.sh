@@ -275,7 +275,7 @@ BEGIN
     SELECT count(*) INTO n FROM information_schema.table_privileges
       WHERE grantee = 'runner_gate' AND privilege_type = 'SELECT'
         AND table_name NOT IN ('matches', 'match_seats', 'runners', 'live_runners',
-                               'live_runner_keys', 'admissions');
+                               'live_runner_keys', 'admissions', 'evaluation_suites', 'match_evaluations');
     ASSERT n = 0, format('runner_gate can read %s tables whole that it must not', n);
 
     -- What an account was told and how it wants to be told are Soma's, like its sessions: the role
@@ -298,7 +298,9 @@ BEGIN
             ('matches','listed'),
             ('match_seats','rank'), ('match_seats','score'), ('match_seats','strikes'),
             ('match_seats','infer_us_total'), ('match_seats','infer_us_max'),
-            ('match_seats','infer_turns'),
+            ('match_seats','infer_turns'), ('match_seats','components'),
+            ('match_evaluations','saved_map'), ('match_evaluations','saved_digest'),
+            ('match_evaluations','components'), ('match_evaluations','committed_at'),
             ('runner_keys','last_used_at'),
             ('runners','label'), ('runners','engine_digest'), ('runners','node_version'),
             ('runners','orion_version'), ('runners','ops_budget'), ('runners','arch'),
