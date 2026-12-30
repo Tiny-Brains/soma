@@ -117,7 +117,7 @@ SELECT id AS m46 FROM matches WHERE seed = 46 \gset
 BEGIN;
 UPDATE games SET enabled = false WHERE slug = 'ants';
 SET LOCAL ROLE runner_gate;
-EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-000000000001', 60, 'c1000000-0000-0000-0000-000000000001');
+EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-000000000001', 60, 'c1000000-0000-0000-0000-000000000001', NULL);
 RESET ROLE;
 DO $$ BEGIN
     ASSERT EXISTS (SELECT FROM matches WHERE status = 'pending');
@@ -125,11 +125,43 @@ DO $$ BEGIN
 END $$;
 UPDATE games SET enabled = true WHERE slug = 'ants';
 SET LOCAL ROLE runner_gate;
-EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-000000000001', 60, 'c1000000-0000-0000-0000-000000000001');
+EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-000000000001', 60, 'c1000000-0000-0000-0000-000000000001', NULL);
 RESET ROLE;
 DO $$ BEGIN
     ASSERT (SELECT count(*) FROM matches WHERE status = 'claimed') = 1;
 END $$;
+ROLLBACK;
+\set ON_ERROR_STOP off
+
+-- Move this synthetic fixture to the third public position for the duration
+-- of this test. Restore the original legacy match queue for the rest of the walk.
+\set ON_ERROR_STOP on
+BEGIN;
+UPDATE seasons SET number=3 WHERE slug='summer-2026';
+INSERT INTO seasons(game_id,number,name,slug,engine_digest,submissions_open_at,submissions_close_at)
+SELECT id,i,'Previous '||i,'previous-'||i,active_engine_digest,now(),now()+interval '1 day'
+FROM games CROSS JOIN generate_series(1,2) i WHERE slug='ants';
+UPDATE seasons SET rules='{"powerplay":{"end_turn":0,"end_randomness":100}}' WHERE slug='summer-2026';
+-- A capable runner cannot use an old engine.
+SET LOCAL ROLE runner_gate;
+EXECUTE k_claim ('sha256:e1','30000000-0000-0000-0000-000000000001',60,'c1000000-0000-0000-0000-000000000001','1');
+RESET ROLE;
+UPDATE games SET manifest='{"capabilities":{"powerplay":1}}' WHERE slug='ants';
+-- An old runner cannot use the new engine.
+SET LOCAL ROLE runner_gate;
+EXECUTE k_claim ('sha256:e1','30000000-0000-0000-0000-000000000001',60,'c1000000-0000-0000-0000-000000000001',NULL);
+RESET ROLE;
+DO $$ BEGIN ASSERT NOT EXISTS (SELECT FROM matches WHERE status='claimed'); END $$;
+SET LOCAL ROLE runner_gate;
+EXECUTE k_claim ('sha256:e1','30000000-0000-0000-0000-000000000001',60,'c1000000-0000-0000-0000-000000000001','1');
+EXECUTE k_row ('30000000-0000-0000-0000-000000000001','tb.v','replays',30,300,1000,1000,5) \gset pp_
+RESET ROLE;
+SELECT (:'pp_contract'::jsonb->'powerplay' = rules->'powerplay') AS correct_contract
+FROM seasons WHERE slug='summer-2026' \gset
+\if :correct_contract
+\else
+    DO $$ BEGIN RAISE EXCEPTION 'Missing powerplay settings on claim'; END $$;
+\endif
 ROLLBACK;
 \set ON_ERROR_STOP off
 
@@ -142,10 +174,10 @@ EXECUTE k_in_flight;
 \echo '    a season -- and prices nothing now: a runner does not prescribe the match (expect 1, rolled'
 \echo '    back so the walk below is unchanged)'
 BEGIN;
-EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-0000000000f0', 60, 'c1000000-0000-0000-0000-000000000004');
+EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-0000000000f0', 60, 'c1000000-0000-0000-0000-000000000004', NULL);
 SELECT r.label AS played_by, m.seat_count FROM matches m JOIN runners r ON r.id = m.played_by;
 ROLLBACK;
-EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-000000000001', 60, 'c1000000-0000-0000-0000-000000000001');
+EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-000000000001', 60, 'c1000000-0000-0000-0000-000000000001', NULL);
 \echo '--- one row claimed: something is in flight (expect t)'
 EXECUTE k_in_flight;
 -- Eight parameters: the read-back also builds the execution contract, so it carries
@@ -153,13 +185,13 @@ EXECUTE k_in_flight;
 -- manifest has no limits -- which is this fixture, so `turn_ms` here is the 1000 below.
 EXECUTE k_row ('30000000-0000-0000-0000-000000000001', 'tb.v', 'replays', 30, 300, 1000, 1000, 5);
 \echo '--- a second runner takes the NEXT row rather than queueing behind the first: SKIP LOCKED is the only coordinator there is (expect 1)'
-EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-000000000002', 60, 'c1000000-0000-0000-0000-000000000002');
+EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-000000000002', 60, 'c1000000-0000-0000-0000-000000000002', NULL);
 \echo '--- the in-flight ceiling: mini-2 is allowed one row, so its next claim takes nothing (expect 0)'
-EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-000000000003', 60, 'c1000000-0000-0000-0000-000000000002');
+EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-000000000003', 60, 'c1000000-0000-0000-0000-000000000002', NULL);
 \echo '--- a REVOKED runner claims nothing, however live its token: the check is a JOIN inside the statement (expect 0)'
-EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-000000000004', 60, 'c1000000-0000-0000-0000-000000000003');
+EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-000000000004', 60, 'c1000000-0000-0000-0000-000000000003', NULL);
 \echo '--- mini-1 takes the row that is left, and every claim named the machine that took it'
-EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-000000000005', 60, 'c1000000-0000-0000-0000-000000000001');
+EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-000000000005', 60, 'c1000000-0000-0000-0000-000000000001', NULL);
 SELECT m.seed, r.label AS played_by FROM matches m JOIN runners r ON r.id = m.played_by ORDER BY m.seed;
 \echo '--- kalam: start on ANOTHER runner''s claim (expect 0); start it properly (expect 1 each); renew (expect 1); renew on a foreign token (expect 0)'
 EXECUTE k_start ('30000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-000000000002', :'m42', 300, 1000, 1000, 5);
@@ -543,23 +575,23 @@ ROLLBACK;
 EXECUTE p_insert (2, '50000000-0000-0000-0000-000000000001', 51, '70000000-0000-0000-0000-000000000001',
   '{20000000-0000-0000-0000-000000000002,10000000-0000-0000-0000-000000000001}', NULL, gen_random_uuid(), 5);
 SELECT id AS m51 FROM matches WHERE seed = 51 \gset
-EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-000000000006', 60, 'c1000000-0000-0000-0000-000000000001');
+EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-000000000006', 60, 'c1000000-0000-0000-0000-000000000001', NULL);
 EXECUTE k_release ('30000000-0000-0000-0000-000000000006', true, 5, 'c1000000-0000-0000-0000-000000000001', :'m51', 0);
 SELECT seed, status, refusals, lapses FROM matches WHERE seed = 51;
 \echo '    ... the ceiling spent INSIDE the grace does not fail it: the row was paired a moment ago (expect 1; pending, refusals 2, no fault)'
-EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-000000000007', 60, 'c1000000-0000-0000-0000-000000000001');
+EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-000000000007', 60, 'c1000000-0000-0000-0000-000000000001', NULL);
 EXECUTE k_release ('30000000-0000-0000-0000-000000000007', true, 2, 'c1000000-0000-0000-0000-000000000001', :'m51', 3600);
 SELECT seed, status, refusals, fault_reason FROM matches WHERE seed = 51;
 \echo '    ... past the grace, a season ceiling above the fallback still holds it: the release reads the value the claim sent (expect 1; pending, refusals 3), rolled back'
 BEGIN;
 UPDATE seasons SET rules = rules || '{"execution": {"enabled": true, "refusal_ceiling": 10}}'
  WHERE id = '50000000-0000-0000-0000-000000000001';
-EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-00000000000b', 60, 'c1000000-0000-0000-0000-000000000001');
+EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-00000000000b', 60, 'c1000000-0000-0000-0000-000000000001', NULL);
 EXECUTE k_release ('30000000-0000-0000-0000-00000000000b', true, 2, 'c1000000-0000-0000-0000-000000000001', :'m51', 0);
 SELECT seed, status, refusals, fault_reason FROM matches WHERE seed = 51;
 ROLLBACK;
 \echo '    ... past the grace at the ceiling (expect 1; failed, refusals 3, MODEL_UNAVAILABLE)'
-EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-00000000000c', 60, 'c1000000-0000-0000-0000-000000000001');
+EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-00000000000c', 60, 'c1000000-0000-0000-0000-000000000001', NULL);
 EXECUTE k_release ('30000000-0000-0000-0000-00000000000c', true, 2, 'c1000000-0000-0000-0000-000000000001', :'m51', 0);
 SELECT seed, status, refusals, fault_reason FROM matches WHERE seed = 51;
 
@@ -573,17 +605,17 @@ EXECUTE p_insert (2, '50000000-0000-0000-0000-000000000001', 71, '70000000-0000-
   '{20000000-0000-0000-0000-000000000002,10000000-0000-0000-0000-000000000001}', NULL, gen_random_uuid(), 5);
 SELECT id AS m71 FROM matches WHERE seed = 71 \gset
 UPDATE matches SET created_at = now() - interval '1 hour' WHERE seed = 71;
-EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-000000000071', 60, 'c1000000-0000-0000-0000-000000000001');
+EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-000000000071', 60, 'c1000000-0000-0000-0000-000000000001', NULL);
 EXECUTE k_release ('30000000-0000-0000-0000-000000000071', true, 1, 'c1000000-0000-0000-0000-000000000001', :'m71', 120);
 SELECT seed, status, refusals, fault_reason, first_refused_at > now() - interval '1 minute' AS window_opened_now
   FROM matches WHERE seed = 71;
 \echo '    ... and the fleet that never catches up still loses it, a grace after the refusals began,'
 \echo '        at the ceiling and not before (expect pending at the ceiling inside the window, then failed)'
-EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-000000000072', 60, 'c1000000-0000-0000-0000-000000000001');
+EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-000000000072', 60, 'c1000000-0000-0000-0000-000000000001', NULL);
 EXECUTE k_release ('30000000-0000-0000-0000-000000000072', true, 2, 'c1000000-0000-0000-0000-000000000001', :'m71', 120);
 SELECT seed, status, refusals, fault_reason FROM matches WHERE seed = 71;
 UPDATE matches SET first_refused_at = now() - interval '5 minutes' WHERE seed = 71;
-EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-000000000073', 60, 'c1000000-0000-0000-0000-000000000001');
+EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-000000000073', 60, 'c1000000-0000-0000-0000-000000000001', NULL);
 EXECUTE k_release ('30000000-0000-0000-0000-000000000073', true, 3, 'c1000000-0000-0000-0000-000000000001', :'m71', 120);
 SELECT seed, status, refusals, fault_reason FROM matches WHERE seed = 71;
 ROLLBACK;
@@ -680,7 +712,7 @@ EXECUTE p_insert (2, '50000000-0000-0000-0000-000000000001', 59, '70000000-0000-
   '{20000000-0000-0000-0000-000000000004,10000000-0000-0000-0000-000000000001}',
   '20000000-0000-0000-0000-000000000004', gen_random_uuid(), 5);
 SELECT id AS m59 FROM matches WHERE seed = 59 \gset
-EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-00000000000d', 60, 'c1000000-0000-0000-0000-000000000001');
+EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-00000000000d', 60, 'c1000000-0000-0000-0000-000000000001', NULL);
 EXECUTE k_release ('30000000-0000-0000-0000-00000000000d', true, 1, 'c1000000-0000-0000-0000-000000000001', :'m59', 0);
 SELECT seed, status, fault_reason FROM matches WHERE seed = 59;
 EXECUTE p_trials ('50000000-0000-0000-0000-000000000001', 3);
@@ -694,7 +726,7 @@ EXECUTE p_insert (2, '50000000-0000-0000-0000-000000000001', 60, '70000000-0000-
   '{20000000-0000-0000-0000-000000000004,10000000-0000-0000-0000-000000000001}',
   '20000000-0000-0000-0000-000000000004', gen_random_uuid(), 5);
 SELECT id AS m60 FROM matches WHERE seed = 60 \gset
-EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-000000000008', 60, 'c1000000-0000-0000-0000-000000000001');
+EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-000000000008', 60, 'c1000000-0000-0000-0000-000000000001', NULL);
 EXECUTE k_start ('30000000-0000-0000-0000-000000000008', 'c1000000-0000-0000-0000-000000000001', :'m60', 300, 1000, 1000, 5);
 EXECUTE k_finish ('30000000-0000-0000-0000-000000000008', :'m60',
   '[{"seat":0,"rank":1,"score":8,"strikes":0},{"seat":1,"rank":2,"score":2,"strikes":0}]',
@@ -1847,7 +1879,7 @@ INSERT INTO matches (id, game_id, season_id, status, engine_digest, seed, season
 
 \echo '--- MATCHES, Fleet A = own: its own runner takes its row, the platform runner takes nothing (expect UPDATE 1, UPDATE 0)'
 SET ROLE runner_gate;
-EXECUTE k_claim ('sha256:e1', '3f000000-0000-0000-0000-000000000001', 60, :'fl_om');
+EXECUTE k_claim ('sha256:e1', '3f000000-0000-0000-0000-000000000001', 60, :'fl_om', NULL);
 RESET ROLE;
 UPDATE matches SET status = 'pending', claim_token = NULL, played_by = NULL, lease_expires_at = NULL WHERE id = '1f000000-0000-0000-0000-000000000001';
 -- Fleet B is 'platform', so the platform runner WOULD reach it: park B's row on another engine
@@ -1855,23 +1887,23 @@ UPDATE matches SET status = 'pending', claim_token = NULL, played_by = NULL, lea
 -- only have come from A. Parking by status would have to satisfy matches_status_shape.
 UPDATE matches SET engine_digest = 'sha256:parked' WHERE id = '1f000000-0000-0000-0000-000000000002';
 SET ROLE runner_gate;
-EXECUTE k_claim ('sha256:e1', '3f000000-0000-0000-0000-000000000002', 60, :'fl_pm');
+EXECUTE k_claim ('sha256:e1', '3f000000-0000-0000-0000-000000000002', 60, :'fl_pm', NULL);
 RESET ROLE;
 
 \echo '--- MATCHES, Fleet A = platform: the same two the other way round (expect UPDATE 0, UPDATE 1)'
 UPDATE seasons SET fleet = '{"matches": "platform", "admissions": "platform"}' WHERE id = '5f000000-0000-0000-0000-000000000001';
 UPDATE matches SET status = 'pending', claim_token = NULL, played_by = NULL, lease_expires_at = NULL WHERE id = '1f000000-0000-0000-0000-000000000001';
 SET ROLE runner_gate;
-EXECUTE k_claim ('sha256:e1', '3f000000-0000-0000-0000-000000000003', 60, :'fl_om');
-EXECUTE k_claim ('sha256:e1', '3f000000-0000-0000-0000-000000000004', 60, :'fl_pm');
+EXECUTE k_claim ('sha256:e1', '3f000000-0000-0000-0000-000000000003', 60, :'fl_om', NULL);
+EXECUTE k_claim ('sha256:e1', '3f000000-0000-0000-0000-000000000004', 60, :'fl_pm', NULL);
 RESET ROLE;
 
 \echo '--- MATCHES, Fleet A = both: either machine, whichever asks first (expect UPDATE 1, then UPDATE 0 -- the row is gone, not refused)'
 UPDATE seasons SET fleet = '{"matches": "both", "admissions": "both"}' WHERE id = '5f000000-0000-0000-0000-000000000001';
 UPDATE matches SET status = 'pending', claim_token = NULL, played_by = NULL, lease_expires_at = NULL WHERE id = '1f000000-0000-0000-0000-000000000001';
 SET ROLE runner_gate;
-EXECUTE k_claim ('sha256:e1', '3f000000-0000-0000-0000-000000000005', 60, :'fl_om');
-EXECUTE k_claim ('sha256:e1', '3f000000-0000-0000-0000-000000000006', 60, :'fl_pm');
+EXECUTE k_claim ('sha256:e1', '3f000000-0000-0000-0000-000000000005', 60, :'fl_om', NULL);
+EXECUTE k_claim ('sha256:e1', '3f000000-0000-0000-0000-000000000006', 60, :'fl_pm', NULL);
 RESET ROLE;
 
 \echo '--- MATCHES: a season runner never reaches ANOTHER season, whatever that season says (expect UPDATE 0 on both `platform` and `both`)'
@@ -1880,11 +1912,11 @@ RESET ROLE;
 UPDATE matches SET engine_digest = 'sha256:parked' WHERE id = '1f000000-0000-0000-0000-000000000001';
 UPDATE matches SET engine_digest = 'sha256:e1', status = 'pending', claim_token = NULL, played_by = NULL, lease_expires_at = NULL WHERE id = '1f000000-0000-0000-0000-000000000002';
 SET ROLE runner_gate;
-EXECUTE k_claim ('sha256:e1', '3f000000-0000-0000-0000-000000000007', 60, :'fl_om');
+EXECUTE k_claim ('sha256:e1', '3f000000-0000-0000-0000-000000000007', 60, :'fl_om', NULL);
 RESET ROLE;
 UPDATE seasons SET fleet = '{"matches": "both", "admissions": "both"}' WHERE id = '5f000000-0000-0000-0000-000000000002';
 SET ROLE runner_gate;
-EXECUTE k_claim ('sha256:e1', '3f000000-0000-0000-0000-000000000008', 60, :'fl_om');
+EXECUTE k_claim ('sha256:e1', '3f000000-0000-0000-0000-000000000008', 60, :'fl_om', NULL);
 RESET ROLE;
 UPDATE seasons SET fleet = '{"matches": "platform", "admissions": "platform"}' WHERE id = '5f000000-0000-0000-0000-000000000002';
 

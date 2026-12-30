@@ -221,7 +221,9 @@ PY
 psql -d postgres -q -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS $SCRATCH" -c "CREATE DATABASE $SCRATCH"
 cat "$MIGRATIONS"/*.sql \
   | psql -d "$SCRATCH" -q -v ON_ERROR_STOP=1
-echo "migrations 0001 through 0005: OK"
+echo "all migrations: OK"
+psql -d "$SCRATCH" -q -v ON_ERROR_STOP=1 < powerplay.sql
+echo "powerplay: OK"
 
 echo "===== the walk ====="
 cat "$SHIPPED" statements.sql scenario.sql | psql -d "$SCRATCH" 2>&1 | strip

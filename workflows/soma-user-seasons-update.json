@@ -43,7 +43,8 @@
             { "var": "data.req.submissions_close_at" },
             { "var": "data.req.rules" },
             { "var": "data.req.weight_classes" },
-            { "var": "metadata.auth.claims.sub" }
+            { "var": "metadata.auth.claims.sub" },
+            { "var": "data.req.powerplay" }
           ],
           "output": "temp_data.edited"
         }
@@ -70,14 +71,15 @@
             "name": "db_read",
             "input": {
               "connector": "soma-db",
-              "query": "SELECT json_build_object('slug', s.slug, 'state', season_state(s), 'rules_ok', ($3)::jsonb IS NULL OR season_rules_ok(($3)::jsonb), 'weight_classes_ok', ($4)::jsonb IS NULL OR weight_classes_ok(($4)::jsonb), 'window_ok', coalesce(($6)::timestamptz, s.submissions_close_at) > coalesce(($5)::timestamptz, s.submissions_open_at)) AS body FROM seasons s JOIN games g ON g.id = s.game_id WHERE g.slug = ($1)::text AND s.slug = ($2)::text",
+              "query": "SELECT json_build_object('slug', s.slug, 'state', season_state(s), 'rules_ok', CASE WHEN ($7)::jsonb IS NOT NULL THEN ($3)::jsonb IS NULL AND season_powerplay_input(g,s.number,s.visibility,jsonb_set(s.rules,'{powerplay}',($7)::jsonb),s.rules) IS NOT NULL ELSE ($3)::jsonb IS NULL OR season_powerplay_input(g,s.number,s.visibility,($3)::jsonb,s.rules) IS NOT NULL END, 'weight_classes_ok', ($4)::jsonb IS NULL OR weight_classes_ok(($4)::jsonb), 'window_ok', coalesce(($6)::timestamptz, s.submissions_close_at) > coalesce(($5)::timestamptz, s.submissions_open_at)) AS body FROM seasons s JOIN games g ON g.id = s.game_id WHERE g.slug = ($1)::text AND s.slug = ($2)::text",
               "params": [
                 { "var": "metadata.params.game" },
                 { "var": "metadata.params.slug" },
                 { "var": "data.req.rules" },
                 { "var": "data.req.weight_classes" },
                 { "var": "data.req.submissions_open_at" },
-                { "var": "data.req.submissions_close_at" }
+                { "var": "data.req.submissions_close_at" },
+                { "var": "data.req.powerplay" }
               ],
               "output": "temp_data.why"
             }

@@ -14,9 +14,14 @@ WITH pick AS MATERIALIZED (SELECT m.id
     FROM matches m
     JOIN live_runners lr ON lr.id = ($4)::uuid
     JOIN seasons se ON se.id = m.season_id
-    WHERE EXISTS (SELECT 1 FROM games g WHERE g.id = m.game_id AND g.enabled)
-    AND m.status = 'pending'
+    JOIN games g ON g.id = m.game_id AND g.enabled
+    WHERE m.status = 'pending'
     AND m.engine_digest = ($1)::text
+    AND (NOT (se.rules ? 'powerplay') OR (
+        ($5)::text = '1'
+        AND g.active_engine_digest = m.engine_digest
+        AND g.manifest #> '{capabilities,powerplay}' = '1'::jsonb
+        AND powerplay_window_ok(se.rules->'powerplay', powerplay_limit(se.rules,g.manifest))))
     -- THE FLEET POLICY (N30). A SEASON runner (lr.season_id set) claims only its own season's rows,
     -- and only while that season lets its own fleet play (fleet.matches in 'own'|'both'). A PLATFORM
     -- runner (lr.season_id null) claims any season whose policy admits the platform ('platform'|'both').

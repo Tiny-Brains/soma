@@ -26,7 +26,21 @@
       "description": "MINTED HERE, not by the runner. Off-site that matters: a runner that picks its own token could collide with another's, and a uuid is free to generate at either end. Every later route takes it back in the body and passes it as the fence, so a stale attempt writes nothing and learns so from rows_affected.",
       "function": {
         "name": "map",
-        "input": { "mappings": [{ "path": "temp_data.token", "logic": { "random": ["uuid"] } }] }
+        "input": {
+          "mappings": [
+            { "path": "temp_data.token", "logic": { "random": ["uuid"] } },
+            {
+              "path": "temp_data.pp_version",
+              "logic": {
+                "if": [
+                  { "===": [{ "var": "data.req.powerplay_version" }, 1] },
+                  1,
+                  0
+                ]
+              }
+            }
+          ]
+        }
       }
     },
     {
@@ -43,6 +57,7 @@
             {
               "cat": [
                 "idle:",
+                { "if": [{ "var": "temp_data.pp_version" }, "pp1:", ""] },
                 { "var": "data.req.engine_digest" },
                 ":",
                 { "var": "metadata.auth.claims.sub" }
@@ -90,7 +105,8 @@
             { "var": "data.req.engine_digest" },
             { "var": "temp_data.token" },
             { "var": "metadata.vars.lease_seconds" },
-            { "var": "metadata.auth.claims.sub" }
+            { "var": "metadata.auth.claims.sub" },
+            { "var": "temp_data.pp_version" }
           ],
           "output": "temp_data.claimed"
         }
@@ -184,6 +200,7 @@
           "key": {
             "cat": [
               "idle:",
+              { "if": [{ "var": "temp_data.pp_version" }, "pp1:", ""] },
               { "var": "data.req.engine_digest" },
               ":",
               { "var": "metadata.auth.claims.sub" }
