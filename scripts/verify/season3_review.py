@@ -3,6 +3,7 @@
 Requires local postgres:16-alpine and SOMA_IMAGE with both cartridges.
 All writes use a private, temporary database. No published ports or persistent database volumes.
 """
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -38,6 +39,19 @@ def bootstrap(release=True):
 def verify():
     result = bootstrap()
     assert result.returncode == 0, result.stdout
+    # Only in this disposable database, simulate the previous 0006 file ending.
+    migrations = b"".join(f.read_bytes() for f in sorted((ROOT / "migrations").glob("*.sql")))
+    digest = hashlib.sha256(migrations).hexdigest()
+    previous = hashlib.sha256(migrations + b"\n").hexdigest()
+    unknown = hashlib.sha256(migrations + b"unrelated").hexdigest()
+    for stored, accepted in [(unknown, False), (previous, True)]:
+        sql(f"UPDATE soma_schema SET digest='{stored}'")
+        checked = bootstrap()
+        assert (checked.returncode == 0) == accepted, checked.stdout
+        if not accepted:
+            assert "REFUSED" in checked.stdout, checked.stdout
+        assert sql("SELECT digest FROM soma_schema") == (digest if accepted else stored)
+    print("Prior 0006 checksum accepted and unrelated checksum refused")
     snapshot = """SELECT slug, active_engine_digest, md5(manifest::text),
                   md5(reference_observations::text) FROM games ORDER BY slug"""
     initial = sql(snapshot)
@@ -86,15 +100,22 @@ def verify():
     newer["execution"]["max_turns"] = 200
     patch(newer, None)
     assert current() == newer
+    auto = {"automatic": True}
+    patch(None, auto)
+    newer["powerplay"]["end_randomness"] = 199
+    assert current() == newer, "automatic used the stale 150-turn cap"
     full = dict(enabled=True, end_turn=0, end_randomness=0)
     patch(None, full)
     expected = dict(newer, powerplay=full)
     assert current() == expected, "powerplay overwrote a concurrent edit"
     patch(None, dict(full, end_randomness=200))
     patch(newer, full)
+    patch(newer, auto)
+    patch(None, dict(auto, end_turn=0))
+    patch(None, {"automatic": False})
     assert current() == expected
-    assert sql("SELECT count(*) FROM audit_log WHERE action='season.update'") == "2"
-    print("Full rules, partial edit, zero pair, invalid and mixed payloads passed")
+    assert sql("SELECT count(*) FROM audit_log WHERE action='season.update'") == "3"
+    print("Full rules, automatic cap refresh, partial edit, zero pair, invalid and mixed payloads passed")
 
 
 if __name__ == "__main__":

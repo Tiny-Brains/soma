@@ -329,8 +329,11 @@ SQL
       "$(cat "$MIGRATIONS"/000[1-4]_*.sql | sha256sum | cut -d' ' -f1)") set -- -f "$availability" -f "$visibility" -f "$powerplay" ;;
       "$(cat "$MIGRATIONS"/000[1-4]_*.sql "$availability" | sha256sum | cut -d' ' -f1)") set -- -f "$visibility" -f "$powerplay" ;;
       "$(cat "$MIGRATIONS"/000[1-4]_*.sql "$availability" "$visibility" | sha256sum | cut -d' ' -f1)") set -- -f "$powerplay" ;;
+      "$( { cat "$MIGRATIONS"/000[1-6]_*.sql; printf '\n'; } | sha256sum | cut -d' ' -f1)") set -- ;;
       "$(cat "$MIGRATIONS"/000[1-4]_*.sql "$availability" "$powerplay" | sha256sum | cut -d' ' -f1)") set -- -f "$visibility" ;;
       "$(cat "$MIGRATIONS"/000[1-4]_*.sql "$powerplay" | sha256sum | cut -d' ' -f1)") set -- -f "$availability" -f "$visibility" ;;
+      2bf22071110ac9e16eb7f9e19aed799fc34b737d4a5ab695fe93e96098b5ad24) set -- -f "$visibility" ;;
+      49ebba44e76f8b03dff1a18e5e57cf90ef4beeed7aaca1d3b963609b44a767ec) set -- -f "$availability" -f "$visibility" ;;
       *) echo "REFUSED: unknown schema digest $have. Verify migrations before upgrading." >&2; exit 1 ;;
     esac
     echo "==> upgrading game availability, visibility and season powerplay"

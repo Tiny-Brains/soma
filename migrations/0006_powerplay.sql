@@ -108,4 +108,3 @@ UPDATE seasons s
 
 -- The claim requires both an opted-in runner and a matching capable release.
 GRANT SELECT (active_engine_digest) ON games TO runner_gate;
-

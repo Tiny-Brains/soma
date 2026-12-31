@@ -16,7 +16,10 @@ WITH edited AS (UPDATE seasons s
 SET submissions_open_at = coalesce(($3)::timestamptz, s.submissions_open_at),
 submissions_close_at = coalesce(($4)::timestamptz, s.submissions_close_at),
 -- Merge against the row PostgreSQL locks, never a browser snapshot.
-rules = CASE WHEN ($8)::jsonb IS NOT NULL
+-- Resolve automatic mode using the same defaults as creation, with the current cap.
+rules = CASE WHEN ($8)::jsonb = '{"automatic":true}'::jsonb
+             THEN season_powerplay_input(g,s.number,s.visibility,s.rules - 'powerplay')
+             WHEN ($8)::jsonb IS NOT NULL
              THEN jsonb_set(s.rules, '{powerplay}', ($8)::jsonb)
              ELSE coalesce(($5)::jsonb, s.rules) END,
 weight_classes = coalesce(($6)::jsonb, s.weight_classes)
@@ -28,8 +31,12 @@ AND s.closed_at IS NULL
 AND now() < s.submissions_open_at
 AND (($5)::jsonb IS NULL OR season_powerplay_input(g,s.number,s.visibility,($5)::jsonb,s.rules) IS NOT NULL)
 AND (($8)::jsonb IS NULL OR (($5)::jsonb IS NULL AND
+    CASE WHEN ($8)::jsonb = '{"automatic":true}'::jsonb THEN
+        s.rules ? 'powerplay' AND season_powerplay_required(g,s.number,s.visibility)
+        AND season_powerplay_input(g,s.number,s.visibility,s.rules - 'powerplay') IS NOT NULL
+    ELSE
     season_powerplay_input(g,s.number,s.visibility,
-        jsonb_set(s.rules,'{powerplay}',($8)::jsonb),s.rules) IS NOT NULL))
+        jsonb_set(s.rules,'{powerplay}',($8)::jsonb),s.rules) IS NOT NULL END))
 AND (($6)::jsonb IS NULL OR weight_classes_ok(($6)::jsonb))
 AND coalesce(($4)::timestamptz, s.submissions_close_at)
   > coalesce(($3)::timestamptz, s.submissions_open_at)

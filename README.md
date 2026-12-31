@@ -453,6 +453,9 @@ Only the third public season receives a powerplay configuration. Its settings li
 on scheduled season edits. The usual freeze at submission opening applies.
 For a powerplay-only PATCH, send `{"powerplay":{"enabled":true,"end_turn":100,"end_randomness":30}}`.
 Soma merges that block into the latest rules and validates it against the current match limit.
+For automatic mode send `{"powerplay":{"automatic":true}}` alone. Soma resolves it at save
+time from the current turn limit and returns the numeric range in `rules.powerplay`.
+Manual `0 + 0` still selects full-game spawning.
 Sending both top-level `powerplay` and a full `rules` replacement returns HTTP 422.
 Deploy Soma before the Web client so this field is understood.
 
