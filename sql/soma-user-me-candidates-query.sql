@@ -8,7 +8,7 @@ SELECT true AS session_ok,
                         ORDER BY g.slug, e.name)
                    FROM model_versions v
                    JOIN models e ON e.id = v.model_id
-                   JOIN games g ON g.id = e.game_id
+                   JOIN games g ON g.enabled AND g.id = e.game_id
                   WHERE e.owner_id = u.id
                     AND v.status IN ('testing', 'verified')), '[]'::json) AS body
   FROM users u

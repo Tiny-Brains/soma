@@ -274,19 +274,25 @@ SQL
       echo "    $(basename "$f")"
     done
     record_schema_digest "$want"
-  elif [ "$have" = "$(cat "$MIGRATIONS"/000[1234]_*.sql | sha256sum | cut -d' ' -f1)" ] &&
-       [ "$want" = "$(cat "$MIGRATIONS"/000[12345]_*.sql | sha256sum | cut -d' ' -f1)" ]; then
-    # Only the exact previous schema can take this additive upgrade. Commit the
-    # digest with the column so a failed upgrade never marks the database current.
-    echo "==> adding game availability"
+  elif [ "$have" != "$want" ] && [ -n "$have" ] &&
+       [ "$want" = "$(cat "$MIGRATIONS"/000[1234]_*.sql "$MIGRATIONS/0005_game_availability.sql" "$MIGRATIONS/0005_visibility.sql" | sha256sum | cut -d' ' -f1)" ]; then
+    # Upgrade the base schema or the first availability build. Never replay
+    # the initial SLAM disable when adding the visibility functions.
+    case "$have" in
+      "$(cat "$MIGRATIONS"/000[1234]_*.sql | sha256sum | cut -d' ' -f1)")
+        set -- -f "$MIGRATIONS/0005_game_availability.sql" ;;
+      "$(cat "$MIGRATIONS"/000[1234]_*.sql "$MIGRATIONS/0005_game_availability.sql" | sha256sum | cut -d' ' -f1)")
+        set -- ;;
+      *) echo "REFUSED: unknown schema digest $have" >&2; exit 1 ;;
+    esac
     psql -X "$DB" -v ON_ERROR_STOP=1 -v d="$want" --single-transaction \
-      -f "$MIGRATIONS/0005_game_availability.sql" -f - <<'SQL'
+      "$@" -f "$MIGRATIONS/0005_visibility.sql" -f - <<'SQL'
 INSERT INTO public.soma_schema (singleton, digest) VALUES (true, :'d')
 ON CONFLICT (singleton) DO UPDATE SET digest = EXCLUDED.digest, applied_at = now();
 SQL
   elif [ -z "$have" ]; then
-    if [ "$(psql -X "$DB" -At -c "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='games' AND column_name='enabled'")" != 1 ]; then
-      echo "REFUSED: unversioned database lacks games.enabled. Verify the schema before upgrading." >&2
+    if [ "$(psql -X "$DB" -At -c "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='games' AND column_name='enabled' AND to_regprocedure('notification_visible(notifications)') IS NOT NULL")" != 1 ]; then
+      echo "REFUSED: unversioned database lacks game availability or visibility functions. Verify the schema before upgrading." >&2
       exit 1
     fi
     # A database from before digests were recorded: the schema cannot be checked after the fact, so

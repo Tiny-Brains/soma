@@ -20,8 +20,8 @@ WITH me AS (
     ON CONFLICT (id) DO NOTHING
     RETURNING id, subject, link, recipients
 ), told AS (
-    INSERT INTO notifications (user_id, category, kind, tone, subject, link, season, data, dedupe_key)
-    SELECT w.id, 'season', 'broadcast', 'info', sent.subject, sent.link, ($8)::text,
+    INSERT INTO notifications (user_id, category, kind, tone, subject, link, game, season, data, dedupe_key)
+    SELECT w.id, 'season', 'broadcast', 'info', sent.subject, sent.link, ($7)::text, ($8)::text,
            jsonb_build_object('send', sent.id), 'notify:' || sent.id
       FROM sent, wanted w
     ON CONFLICT (user_id, dedupe_key) DO NOTHING

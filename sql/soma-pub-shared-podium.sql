@@ -7,7 +7,7 @@
 WITH se AS (
     SELECT s.id, s.slug, s.name, s.closed_at
       FROM seasons s JOIN games g ON g.id = s.game_id
-     WHERE g.slug = ($1)::text AND s.slug = ($2)::text AND season_visible(s, session_viewer(($3)::uuid, ($4)::uuid))
+     WHERE g.enabled AND g.slug = ($1)::text AND s.slug = ($2)::text AND season_visible(s, session_viewer(($3)::uuid, ($4)::uuid))
 )
 SELECT json_build_object(
         'season', se.slug,

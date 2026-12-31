@@ -8,7 +8,7 @@
 -- in soma-user-maps-import-insert.sql, so a `baselines` that is not an array imports nothing.
 WITH tgt AS (
     SELECT s.id FROM seasons s JOIN games g ON g.id = s.game_id
-     WHERE g.enabled AND g.slug = ($1)::text AND s.slug = ($2)::text AND s.closed_at IS NULL
+     WHERE g.slug = ($1)::text AND s.slug = ($2)::text AND s.closed_at IS NULL
 ), src AS (
     SELECT s.id FROM seasons s JOIN games g ON g.id = s.game_id
      WHERE g.slug = ($1)::text AND s.slug = ($3)::text AND season_visible(s, ($5)::uuid)

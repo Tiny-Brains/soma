@@ -7,7 +7,7 @@ WITH me AS (
     SELECT e.id
       FROM models e
       JOIN live_sessions ls ON ls.sid = ($3)::uuid AND ls.user_id = ($2)::uuid
-     WHERE e.id = ($1)::uuid
+     WHERE e.id = ($1)::uuid AND game_enabled(e.game_id)
        AND model_writable_by(e.id, ls.user_id)
 ), t AS (
     SELECT btrim(($4)::text) AS title, ($5)::text AS body,

@@ -10,4 +10,4 @@ SELECT json_build_object(
                             WHERE p.unpinned_at IS NULL AND m.game_id = g.id AND match_public(m)),
                           '[]'::json)) AS body
   FROM games g
- WHERE g.slug = ($1)::text
+ WHERE g.enabled AND g.slug = ($1)::text

@@ -5,7 +5,7 @@
 -- so it costs the model's matches, never the season's. A win is first alone (a stored margin), a
 -- loss any place below first, a disqualification included.
 WITH e AS (
-    SELECT e.id, e.name, e.game_id FROM models e WHERE e.id = ($1)::uuid
+    SELECT e.id, e.name, e.game_id FROM models e WHERE e.id = ($1)::uuid AND game_enabled(e.game_id)
 ), se AS (
     SELECT s.id, s.slug FROM e, public_season(e.game_id) s
 ), vs AS (

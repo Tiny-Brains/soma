@@ -9,7 +9,7 @@ SELECT ls.sid AS session_ok,
                    'updated_at', s.updated_at, 'removed', s.removed_at IS NOT NULL)
           FROM models e
           LEFT JOIN model_stories s ON s.model_id = e.id
-         WHERE e.id = ($1)::uuid
+         WHERE e.id = ($1)::uuid AND game_enabled(e.game_id)
            AND model_writable_by(e.id, ls.user_id)) AS body
   FROM live_sessions ls
  WHERE ls.sid = ($3)::uuid AND ls.user_id = ($2)::uuid

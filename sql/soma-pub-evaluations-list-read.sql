@@ -22,6 +22,6 @@ SELECT json_build_object(
 ) AS body
   FROM games g
   JOIN seasons s ON s.game_id = g.id
- WHERE g.slug = ($1)::text
+ WHERE g.enabled AND g.slug = ($1)::text
    AND s.slug = ($2)::text
    AND s.visibility = 'public';

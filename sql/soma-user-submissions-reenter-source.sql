@@ -6,7 +6,7 @@ SELECT json_build_object('version_id', v.id, 'version', v.version, 'season', s.s
          'bytes_of', coalesce(v.bytes_of, v.id),
          'weights_hash', v.weights_hash, 'manifest_hash', v.manifest_hash) AS body
   FROM models e
-  JOIN games g         ON g.id = e.game_id
+  JOIN games g ON g.enabled AND g.id = e.game_id
   JOIN seasons s       ON s.game_id = g.id AND s.slug = ($3)::text
   JOIN model_versions v ON v.model_id = e.id AND v.season_id = s.id
                        AND v.status IN ('active', 'superseded', 'disabled')

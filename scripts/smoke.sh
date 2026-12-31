@@ -63,11 +63,11 @@ GAME=$(curl -sS "$BASE/v1/games" | python3 -c 'import json,sys; print(json.load(
 # `models` HAS NO status COLUMN: a model is a row, and the life cycle belongs to its versions.
 # This asked for `models.status` and got an ERROR, so MODEL was empty and the two checks that use
 # it failed as a 400 and a 401 -- neither of which is what they were testing.
-MODEL=$(psql -c "SELECT m.id FROM models m JOIN model_versions v ON v.model_id = m.id WHERE v.status = 'active' AND m.retired_at IS NULL LIMIT 1;")
+MODEL=$(psql -c "SELECT m.id FROM models m JOIN model_versions v ON v.model_id = m.id JOIN games g ON g.id = m.game_id WHERE g.enabled AND g.slug = '$GAME' AND v.status = 'active' AND m.retired_at IS NULL LIMIT 1;")
 # The model read is addressed BY ID again: `/v1/games/{game}/models/{owner}/{repo}` went with the
 # repository, and an entry is a name that never has to survive a URL.
-MODEL_ID=$(psql -c "SELECT m.id FROM models m JOIN model_versions v ON v.model_id = m.id WHERE v.status = 'active' AND m.retired_at IS NULL LIMIT 1;")
-MATCH=$(psql -c "SELECT id FROM matches WHERE status IN ('finished','rated') LIMIT 1;")
+MODEL_ID="$MODEL"
+MATCH=$(psql -c "SELECT m.id FROM matches m JOIN games g ON g.id = m.game_id WHERE g.enabled AND g.slug = '$GAME' AND m.listed AND m.status IN ('finished','rated') LIMIT 1;")
 # The season every season-scoped check names, by its slug (N28): the newest one.
 SEASON=$(psql -c "SELECT s.slug FROM seasons s JOIN games g ON g.id = s.game_id WHERE g.slug = '$GAME' ORDER BY s.number DESC LIMIT 1;")
 # Nothing seeds one: without it every season-scoped check would name `/seasons//...` and fail as a 404.

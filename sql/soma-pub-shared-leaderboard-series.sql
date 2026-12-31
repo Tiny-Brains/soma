@@ -10,4 +10,4 @@ SELECT json_build_object(
         'series', rating_series(s.id, coalesce(($2)::ladder, 'open'), coalesce(($3)::timestamptz, s.submissions_open_at),
                                 coalesce(($4)::int, 60))) AS body
   FROM games g, viewable_season(g.id, ($5)::text, session_viewer(($6)::uuid, ($7)::uuid)) s
- WHERE g.slug = ($1)::text
+ WHERE g.enabled AND g.slug = ($1)::text

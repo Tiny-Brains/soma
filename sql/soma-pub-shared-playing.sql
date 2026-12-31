@@ -10,4 +10,4 @@ SELECT json_build_object('playing', (SELECT count(*) FROM matches mt
                                         AND mt.trial_version_id IS NULL)) AS body
   FROM seasons s
   JOIN games g ON g.id = s.game_id
- WHERE g.slug = ($1)::text AND s.slug = ($2)::text AND season_visible(s, session_viewer(($3)::uuid, ($4)::uuid))
+ WHERE g.enabled AND g.slug = ($1)::text AND s.slug = ($2)::text AND season_visible(s, session_viewer(($3)::uuid, ($4)::uuid))

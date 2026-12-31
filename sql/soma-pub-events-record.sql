@@ -10,5 +10,5 @@ SELECT t.match_id, current_date, ($1)::text, ($3)::text, floor(random() * 16)::s
           FROM matches m
          WHERE ($1)::text <> 'visit'
            AND m.id = try_uuid(($2)::text)
-           AND match_public(m)) t
+           AND game_enabled(m.game_id) AND match_public(m)) t
 ON CONFLICT ON CONSTRAINT watch_events_key DO UPDATE SET n = watch_events.n + 1

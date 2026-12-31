@@ -21,7 +21,7 @@ WITH lim AS (
                                         WHERE v.model_id = e.id ORDER BY v.created_at DESC LIMIT 1),
                              'at', s.featured_at)
       FROM model_stories s
-      JOIN models e ON e.id = s.model_id
+      JOIN models e ON e.id = s.model_id AND game_enabled(e.game_id)
       JOIN users u  ON u.id = e.owner_id
      WHERE s.featured_at IS NOT NULL AND story_public(s)
        AND (SELECT kind FROM k) IN ('all', 'model')

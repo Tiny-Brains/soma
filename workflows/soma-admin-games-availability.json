@@ -1,0 +1,59 @@
+{
+  "workflow_id": "soma-admin-games-availability",
+  "name": "Set game availability",
+  "description": "Set game availability and invalidate all game-dependent reads.",
+  "tags": ["soma", "admin", "platform"],
+  "tasks": [
+    {
+      "id": "admin",
+      "use": "admin-only"
+    },
+    {
+      "id": "set",
+      "name": "Set game availability",
+      "function": {
+        "name": "db_write",
+        "input": {
+          "connector": "soma-db",
+          "query": { "$sql": "../sql/soma-admin-games-availability-set.sql" },
+          "params": [
+            { "var": "metadata.params.game" },
+            { "var": "metadata.params.state" },
+            { "var": "metadata.auth.claims.sub" }
+          ],
+          "output": "temp_data.set"
+        }
+      }
+    },
+    {
+      "id": "invalidate",
+      "use": "invalidate",
+      "with": {
+        "namespaces": ["season", "ladder", "matches", "community"],
+        "when": { ">": [{ "var": "temp_data.set.rows_affected" }, 0] }
+      }
+    },
+    {
+      "id": "missing",
+      "use": "refuse",
+      "with": {
+        "when": { "$use": "none_written", "with": { "slot": "set" } },
+        "status": 404,
+        "body": { "error": "unknown_game_or_state" },
+        "name": "Unknown game or availability state"
+      }
+    },
+    {
+      "id": "allow",
+      "name": "Acknowledge availability change",
+      "function": {
+        "name": "map",
+        "input": {
+          "mappings": [
+            { "path": "data._orion.response", "logic": { "$from": "constants.no_content" } }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 WITH game AS (
     SELECT g.id, g.active_engine_digest
     FROM games g
-    WHERE g.enabled AND g.slug = ($1)::text ),
+    WHERE g.slug = ($1)::text ),
 last AS (
     SELECT max(s.number) AS number
     FROM seasons s

@@ -2,7 +2,7 @@ WITH se AS (
     SELECT s.id, s.game_id
     FROM seasons s
     JOIN games g ON g.id = s.game_id
-    WHERE g.enabled AND g.slug = ($1)::text
+    WHERE g.slug = ($1)::text
     AND s.slug = ($2)::text
     AND s.closed_at IS NULL ),
 nm AS (

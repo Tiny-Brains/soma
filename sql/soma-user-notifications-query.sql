@@ -11,7 +11,7 @@ lim AS (
 feed AS NOT MATERIALIZED (
     SELECT n.*
     FROM notifications n
-    WHERE n.user_id = ($1)::uuid
+    WHERE notification_visible(n) AND n.user_id = ($1)::uuid
     AND (($3)::text IS NULL
         OR n.category = ($3)::text)
     AND (($4)::text IS DISTINCT
@@ -40,7 +40,7 @@ SELECT me.user_id AS session_ok, (($3)::text IS NULL
                 ORDER BY p.created_at DESC, p.id DESC)
             FROM page p), '[]'::json), 'unread', (SELECT count(*)
         FROM notifications u
-        WHERE u.user_id = me.user_id
+        WHERE notification_visible(u) AND u.user_id = me.user_id
         AND u.read_at IS NULL), 'next_cursor', CASE
     WHEN (SELECT count(*)
         FROM page) = (SELECT n

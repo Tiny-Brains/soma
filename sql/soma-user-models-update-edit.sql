@@ -9,7 +9,7 @@ FROM live_sessions ls
 WHERE ls.sid = ($3)::uuid
 AND ls.user_id = ($2)::uuid
 AND e.owner_id = ($2)::uuid
-AND e.id = ($1)::uuid
+AND e.id = ($1)::uuid AND game_enabled(e.game_id)
 AND (($4)::text IS NULL
     OR (btrim(($4)::text) <> ''
         AND length(btrim(($4)::text)) <= 64

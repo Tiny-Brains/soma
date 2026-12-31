@@ -9,4 +9,4 @@ SELECT json_build_object( 'slug', season_slug(btrim(($2)::text)), 'name_usable',
         WHERE s.game_id = g.id
         AND s.slug = season_slug(btrim(($2)::text))), 'engine', g.active_engine_digest IS NOT NULL) AS body
 FROM games g
-WHERE g.enabled AND g.slug = ($1)::text
+WHERE g.slug = ($1)::text

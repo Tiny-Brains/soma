@@ -7,7 +7,7 @@ WITH me AS (
     SELECT true AS live FROM live_sessions ls
      WHERE ls.sid = ($8)::uuid AND ls.user_id = ($2)::uuid
 )
-SELECT coalesce(me.live, false) AS session_ok, json_build_object( 'season', s.slug, 'note_word', text_hold_tag(($7)::text, false), 'state', CASE
+SELECT coalesce(me.live, false) AS session_ok, json_build_object( 'season', s.slug, 'note_word', CASE WHEN g.id IS NOT NULL THEN text_hold_tag(($7)::text, false) END, 'state', CASE
     WHEN s.id IS NOT NULL THEN season_state(s)
     END, 'submissions_open_at', s.submissions_open_at, 'submissions_close_at', s.submissions_close_at,
         'model', (SELECT json_build_object('model_id', e.id, 'model', e.name, 'retired', e.retired_at
@@ -65,7 +65,7 @@ SELECT coalesce(me.live, false) AS session_ok, json_build_object( 'season', s.sl
         WHERE e.game_id = g.id
         AND e.owner_id = ($2)::uuid
         AND e.id = ($4)::uuid)) AS body
-FROM games g
+FROM (SELECT 1) request
+LEFT JOIN games g ON g.enabled AND g.slug = ($1)::text
 LEFT JOIN me ON true
 LEFT JOIN current_season(g.id, nullif(($9)::text, '')) s ON true
-WHERE g.enabled AND g.slug = ($1)::text

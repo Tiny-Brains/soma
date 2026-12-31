@@ -14,6 +14,6 @@ SELECT json_build_object( 'season', se.slug, 'maps', coalesce((SELECT json_agg(C
                 OR sm.enabled)), '[]'::json)) AS body
 FROM seasons se
 JOIN games g ON g.id = se.game_id
-WHERE g.slug = ($1)::text
+WHERE g.enabled AND g.slug = ($1)::text
 AND se.slug = ($2)::text
 AND season_visible(se, session_viewer(($5)::uuid, ($6)::uuid))

@@ -23,6 +23,16 @@
       }
     },
     {
+      "id": "missing",
+      "use": "refuse",
+      "with": {
+        "when": { "!": { "var": "temp_data.rows.0.body" } },
+        "status": 404,
+        "body": { "error": "unknown_model" },
+        "name": "Reject an unavailable resource"
+      }
+    },
+    {
       "id": "respond",
       "name": "Respond",
       "function": {

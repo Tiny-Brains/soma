@@ -11,7 +11,7 @@ SELECT json_build_object('version_id', v.id, 'model_id', e.id, 'model', e.name, 
 FROM model_versions v
 CROSS JOIN LATERAL (SELECT greatest(1, ($6)::int - floor(extract(epoch FROM now() - v.created_at))::int) AS s) w
 JOIN models e ON e.id = v.model_id
-JOIN games g ON g.id = e.game_id
+JOIN games g ON g.enabled AND g.id = e.game_id
 -- The version's season must be the one the submission named (or the featured public one). The same
 -- weights may now be testing in two seasons (C3), so keying on (owner, game, model, weights) alone
 -- is ambiguous; current_season(g.id, <slug>) pins which one the re-mint answers for.
