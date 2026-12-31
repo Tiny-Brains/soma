@@ -94,7 +94,7 @@
         "input": {
           "seeds": [1],
           "map": { "var": "temp_data.ctx.0.body.board" },
-          "players": { "var": "temp_data.ctx.0.body.header.players" },
+          "players": { "var": "temp_data.ctx.0.body.players" },
           "max_turns": 1,
           "output": "temp_data.judged"
         }
@@ -115,7 +115,7 @@
         "input": {
           "seeds": [1],
           "map": { "var": "temp_data.ctx.0.body.board" },
-          "players": { "var": "temp_data.ctx.0.body.header.players" },
+          "players": { "var": "temp_data.ctx.0.body.players" },
           "max_turns": 1,
           "output": "temp_data.judged"
         }

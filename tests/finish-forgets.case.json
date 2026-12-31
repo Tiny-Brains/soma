@@ -32,7 +32,7 @@
   "expect_calls": {
     "db_read": [],
     "cache_incr": [{ "key": "gen:finished" }],
-    "cache_delete": [{ "keys": ["idle:sha256:e1:r1"] }],
+    "cache_delete": [{ "keys": ["idle:sha256:e1:r1", "idle:pp1:sha256:e1:r1"] }],
     "cache_invalidate": [{ "namespaces": ["matches"] }]
   },
   "expect_tasks": [

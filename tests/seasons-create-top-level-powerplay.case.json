@@ -1,0 +1,22 @@
+{
+  "name": "seasons-create-top-level-powerplay: top-level powerplay is rejected on create before hitting the database",
+  "workflow": "../workflows/soma-admin-seasons-create.json",
+  "input": {
+    "name": "Season 3",
+    "submissions_open_at": "2027-01-01T00:00:00Z",
+    "submissions_close_at": "2027-02-01T00:00:00Z",
+    "powerplay": { "end_turn": 100, "end_randomness": 30 }
+  },
+  "metadata": {
+    "auth": { "claims": { "sub": "u1", "sid": "s1" } },
+    "params": { "game": "ants" },
+    "vars": {}
+  },
+  "stubs": { "db_read": { "soma-db": [{ "body": { "role": "admin" } }] } },
+  "expect": {
+    "data._orion.response.status": 422,
+    "data.body.error": "invalid_season_rules"
+  },
+  "expect_calls": { "db_write": [] },
+  "expect_tasks": ["parse", "admin.who", "no_top_level_powerplay.answer"]
+}

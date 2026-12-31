@@ -132,6 +132,19 @@
       }
     },
     {
+      "id": "no_top_level_powerplay",
+      "use": "refuse",
+      "with": {
+        "when": { "!==": [{ "var": "data.req.powerplay" }, null] },
+        "status": 422,
+        "body": {
+          "error": "invalid_season_rules",
+          "detail": "Pass powerplay settings inside rules.powerplay when creating a season; top-level powerplay is only accepted on PATCH."
+        },
+        "name": "Reject top-level powerplay on create"
+      }
+    },
+    {
       "id": "check",
       "name": "Check the providers and admins lists",
       "function": {
@@ -258,7 +271,12 @@
         "input": {
           "connector": "soma-db",
           "query": { "$sql": "../sql/soma-admin-seasons-create-why.sql" },
-          "params": [{ "var": "metadata.params.game" }, { "var": "data.req.name" }],
+          "params": [
+            { "var": "metadata.params.game" },
+            { "var": "data.req.name" },
+            { "var": "temp_data.rules" },
+            { "var": "data.req.visibility" }
+          ],
           "output": "temp_data.why"
         }
       }
@@ -295,6 +313,24 @@
           "slug": { "var": "temp_data.why.0.body.slug" }
         },
         "name": "A name that makes a slug"
+      }
+    },
+    {
+      "id": "invalid_rules",
+      "use": "refuse",
+      "with": {
+        "when": {
+          "and": [
+            { "$use": "none_written", "with": { "slot": "created" } },
+            { "===": [{ "var": "temp_data.why.0.body.rules_ok" }, false] }
+          ]
+        },
+        "status": 422,
+        "body": {
+          "error": "invalid_season_rules",
+          "detail": "Check season rules. For the third public Ants season, use nonnegative whole numbers for the last food turn and extra turns. Their sum must be below the match limit. Set both to zero for full-game food spawning."
+        },
+        "name": "Reject invalid season rules"
       }
     },
     {

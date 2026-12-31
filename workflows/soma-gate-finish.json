@@ -53,7 +53,7 @@
         },
         {
           "id": "forget",
-          "name": "Drop this runner's idle marker",
+          "name": "Drop both idle markers for this runner",
           "continue_on_error": true,
           "function": {
             "name": "cache_delete",
@@ -63,6 +63,14 @@
                 {
                   "cat": [
                     "idle:",
+                    { "var": "data.req.engine_digest" },
+                    ":",
+                    { "var": "metadata.auth.claims.sub" }
+                  ]
+                },
+                {
+                  "cat": [
+                    "idle:pp1:",
                     { "var": "data.req.engine_digest" },
                     ":",
                     { "var": "metadata.auth.claims.sub" }

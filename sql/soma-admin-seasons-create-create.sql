@@ -1,5 +1,5 @@
 WITH game AS (
-    SELECT g.id, g.active_engine_digest
+    SELECT g AS config, g.id, g.active_engine_digest
     FROM games g
     WHERE g.slug = ($1)::text ),
 last AS (
@@ -24,6 +24,8 @@ coalesce(($10)::jsonb, '{"matches":"platform","admissions":"platform"}'::jsonb),
 ($11)::jsonb
 FROM game, last
 WHERE game.active_engine_digest IS NOT NULL
+AND season_powerplay_input(game.config, coalesce(last.number,0)+1, coalesce(($8)::text,'public'),
+                           coalesce(($4)::jsonb,'{}'::jsonb)) IS NOT NULL
 AND char_length(btrim(($6)::text)) BETWEEN 1
 AND 48
 AND season_slug(btrim(($6)::text)) ~ '^[a-z0-9]+(-[a-z0-9]+)*$'

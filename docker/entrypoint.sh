@@ -241,6 +241,55 @@ ON CONFLICT (singleton) DO UPDATE SET digest = EXCLUDED.digest, applied_at = now
 SQL
 }
 
+# Stage every installed cartridge before touching the games table. Keep the
+# season check and both registrations in one transaction, including metadata.
+release_engines() (
+  batch=$(mktemp)
+  trap 'rm -f "$batch"' EXIT
+  for cart in "$@"; do
+    game=${cart%%:*}; dir=${cart#*:}
+    [ -r "$dir/engine-digest" ] || continue
+    digest=$(cat "$dir/engine-digest")
+    [ -n "$digest" ] || exit 1
+    jq -ce --arg slug "$game" --arg digest "$digest" \
+      --slurpfile ref "$dir/reference/observations.json" '
+      select(.budgets.adapter_ops_max and ($ref[0].observations | type == "array"))
+      | {slug:$slug, digest:$digest, manifest:., observations:$ref[0].observations}
+    ' "$dir/cartridge.json" >> "$batch" || {
+      echo "REFUSED: invalid cartridge for $game" >&2
+      exit 1
+    }
+  done
+  [ -s "$batch" ] || { echo "REFUSED: no cartridges to release" >&2; exit 1; }
+
+  # Read large observations from a file so they never hit the argv size limit.
+  psql_db -X -1 -f - -v batch="$batch" <<'SQL'
+\set carts `jq -cs . :'batch'`
+CREATE TEMP TABLE release_games ON COMMIT DROP AS
+SELECT * FROM jsonb_to_recordset(:'carts'::jsonb)
+  AS c(slug text, digest text, manifest jsonb, observations jsonb);
+LOCK TABLE seasons IN SHARE MODE;
+DO $$
+DECLARE blocked text;
+BEGIN
+  SELECT string_agg(DISTINCT g.slug, ', ') INTO blocked
+    FROM release_games c JOIN games g USING (slug)
+    JOIN seasons s ON s.game_id = g.id
+   WHERE s.closed_at IS NULL
+     AND (g.active_engine_digest, g.manifest, g.reference_observations)
+         IS DISTINCT FROM (c.digest, c.manifest, c.observations);
+  IF blocked IS NOT NULL THEN
+    RAISE EXCEPTION 'REFUSED: unclosed seasons for %. Close them before releasing engines.', blocked;
+  END IF;
+END $$;
+INSERT INTO games (slug, name, active_engine_digest, manifest, reference_observations, enabled)
+SELECT slug, initcap(slug), digest, manifest, observations, slug <> 'slam' FROM release_games
+ON CONFLICT (slug) DO UPDATE SET active_engine_digest = EXCLUDED.active_engine_digest,
+  manifest = EXCLUDED.manifest, reference_observations = EXCLUDED.reference_observations;
+SQL
+  psql -X "$DB" -At -c "SELECT '    ' || slug || ': engine ' || left(active_engine_digest, 19) || '..., adapter_ops_max=' || (manifest -> 'budgets' ->> 'adapter_ops_max') || ', ' || jsonb_array_length(reference_observations) || ' observation(s)' FROM games ORDER BY slug"
+)
+
 bootstrap() {
   [ -n "$DB" ] || { echo "SOMA_DB_URL is required -- the platform database, as its owner" >&2; exit 1; }
   [ -n "$ADMIN_DB" ] || { echo "SOMA_ADMIN_DB_URL is required -- the maintenance database (.../postgres), for CREATE DATABASE" >&2; exit 1; }
@@ -274,23 +323,34 @@ SQL
       echo "    $(basename "$f")"
     done
     record_schema_digest "$want"
-  elif [ "$have" != "$want" ] && [ -n "$have" ] &&
-       [ "$want" = "$(cat "$MIGRATIONS"/000[1234]_*.sql "$MIGRATIONS/0005_game_availability.sql" "$MIGRATIONS/0005_visibility.sql" | sha256sum | cut -d' ' -f1)" ]; then
-    # Upgrade the base schema or the first availability build. Never replay
-    # the initial SLAM disable when adding the visibility functions.
+  elif [ "$want" = "$(cat "$MIGRATIONS"/000[1-6]_*.sql | sha256sum | cut -d' ' -f1)" ] &&
+       [ -n "$have" ] && [ "$have" != "$want" ]; then
+    # Only recognized base and local draft layouts can upgrade.
+    availability="$MIGRATIONS/0005_game_availability.sql"
+    visibility="$MIGRATIONS/0005_visibility.sql"
+    powerplay="$MIGRATIONS/0006_powerplay.sql"
     case "$have" in
-      "$(cat "$MIGRATIONS"/000[1234]_*.sql | sha256sum | cut -d' ' -f1)")
-        set -- -f "$MIGRATIONS/0005_game_availability.sql" ;;
-      "$(cat "$MIGRATIONS"/000[1234]_*.sql "$MIGRATIONS/0005_game_availability.sql" | sha256sum | cut -d' ' -f1)")
-        set -- ;;
-      *) echo "REFUSED: unknown schema digest $have" >&2; exit 1 ;;
+      "$(cat "$MIGRATIONS"/000[1-4]_*.sql | sha256sum | cut -d' ' -f1)") set -- -f "$availability" -f "$visibility" -f "$powerplay" ;;
+      "$(cat "$MIGRATIONS"/000[1-4]_*.sql "$availability" | sha256sum | cut -d' ' -f1)") set -- -f "$visibility" -f "$powerplay" ;;
+      "$(cat "$MIGRATIONS"/000[1-4]_*.sql "$availability" "$visibility" | sha256sum | cut -d' ' -f1)") set -- -f "$powerplay" ;;
+      "$( { cat "$MIGRATIONS"/000[1-6]_*.sql; printf '\n'; } | sha256sum | cut -d' ' -f1)") set -- ;;
+      "$(cat "$MIGRATIONS"/000[1-4]_*.sql "$availability" "$powerplay" | sha256sum | cut -d' ' -f1)") set -- -f "$visibility" ;;
+      "$(cat "$MIGRATIONS"/000[1-4]_*.sql "$powerplay" | sha256sum | cut -d' ' -f1)") set -- -f "$availability" -f "$visibility" ;;
+      # Earlier local Season 3 draft digests (prior 0006_powerplay.sql with/without 0005_game_availability.sql).
+      2bf22071110ac9e16eb7f9e19aed799fc34b737d4a5ab695fe93e96098b5ad24) set -- -f "$visibility" ;;
+      49ebba44e76f8b03dff1a18e5e57cf90ef4beeed7aaca1d3b963609b44a767ec) set -- -f "$availability" -f "$visibility" ;;
+      *) echo "REFUSED: unknown schema digest $have. Verify migrations before upgrading." >&2; exit 1 ;;
     esac
-    psql -X "$DB" -v ON_ERROR_STOP=1 -v d="$want" --single-transaction \
-      "$@" -f "$MIGRATIONS/0005_visibility.sql" -f - <<'SQL'
+    echo "==> upgrading game availability, visibility and season powerplay"
+    psql -X "$DB" -v ON_ERROR_STOP=1 -v d="$want" --single-transaction "$@" -f - <<'SQL'
 INSERT INTO public.soma_schema (singleton, digest) VALUES (true, :'d')
 ON CONFLICT (singleton) DO UPDATE SET digest = EXCLUDED.digest, applied_at = now();
 SQL
   elif [ -z "$have" ]; then
+    if [ "$(psql -X "$DB" -At -c "SELECT count(*) FROM pg_trigger WHERE tgrelid='public.seasons'::regclass AND tgname='season_powerplay'")" != 1 ]; then
+      echo "REFUSED: unversioned schema lacks the powerplay migration" >&2
+      exit 1
+    fi
     if [ "$(psql -X "$DB" -At -c "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='games' AND column_name='enabled' AND to_regprocedure('notification_visible(notifications)') IS NOT NULL")" != 1 ]; then
       echo "REFUSED: unversioned database lacks game availability or visibility functions. Verify the schema before upgrading." >&2
       exit 1
@@ -345,7 +405,13 @@ SQL
   # BOTH GAMES, ONE NODE. Soma serves every game its image carries; each cartridge registers its
   # own game row, manifest, reference observations and engine digest. A missing second cartridge is
   # an older image and is skipped rather than failing a single-game deployment.
-  for cart in ants:/pkg/cartridge slam:/pkg/cartridge-slam; do
+  set -- ants:/pkg/cartridge slam:/pkg/cartridge-slam
+  if [ "${ENGINE_RELEASE:-0}" = "1" ]; then
+    release_engines "$@"
+    echo "==> done"
+    return
+  fi
+  for cart in "$@"; do
   GAME=${cart%%:*}; CARTRIDGE=${cart#*:}
   [ -r "$CARTRIDGE/engine-digest" ] || continue
   digest=$(cat "$CARTRIDGE/engine-digest")
@@ -360,29 +426,13 @@ VALUES (:'g', initcap(:'g'), :'d', :'g' <> 'slam')
 ON CONFLICT (slug) DO NOTHING;
 SQL
 
-  if [ "${ENGINE_RELEASE:-0}" = "1" ]; then
-    echo "==> releasing the engine (a rules change: only between seasons)"
-    n=$(psql -X "$DB" -At -v d="$digest" -v g="$GAME" <<'SQL'
-WITH g AS (
-    UPDATE games g SET active_engine_digest = :'d'
-     WHERE g.slug = :'g'
-       AND NOT EXISTS (SELECT 1 FROM seasons s WHERE s.game_id = g.id AND s.closed_at IS NULL)
- RETURNING id)
-SELECT count(*) FROM g;
-SQL
-)
-    if [ "${n:-0}" -eq 0 ]; then
-      echo "REFUSED: a season is live. Close it (POST /v1/games/{game}/seasons/{slug}/close), or build this image from the release the season plays." >&2
-      exit 1
-    fi
-  else
-    echo "==> declaring the engine (a patch: EVERY live season takes it too)"
-    # Seasons overlap (N30), so the patch re-stamps every live season of the game and their pending
-    # matches, not one -- and the release above is refused while ANY season is live. Only `pending`
-    # rows are re-stamped: a claimed, running or finished row records the engine it was ACTUALLY
-    # played on, and that record is what makes a skew visible. The roster epoch bumps so a pair run
-    # mid-plan halts and re-reads.
-    psql_db -v d="$digest" -v g="$GAME" <<'SQL'
+  echo "==> declaring the engine (a patch: EVERY live season takes it too)"
+  # Seasons overlap (N30), so the patch re-stamps every live season of the game and their pending
+  # matches, not one -- and the release above is refused while ANY season is live. Only `pending`
+  # rows are re-stamped: a claimed, running or finished row records the engine it was ACTUALLY
+  # played on, and that record is what makes a skew visible. The roster epoch bumps so a pair run
+  # mid-plan halts and re-reads.
+  psql_db -v d="$digest" -v g="$GAME" <<'SQL'
 UPDATE games SET active_engine_digest = :'d' WHERE slug = :'g' AND active_engine_digest IS DISTINCT FROM :'d';
 WITH s AS (
     UPDATE seasons s SET engine_digest = :'d'
@@ -396,7 +446,6 @@ UPDATE matches m SET engine_digest = :'d'
  WHERE s.id = m.season_id AND g.slug = :'g' AND s.closed_at IS NULL
    AND m.status = 'pending' AND m.engine_digest IS DISTINCT FROM :'d';
 SQL
-  fi
 
   echo "==> registering the cartridge"
   jq -e '.budgets.adapter_ops_max' "$manifest" > /dev/null \

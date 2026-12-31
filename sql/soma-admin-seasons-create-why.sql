@@ -7,6 +7,9 @@ SELECT json_build_object( 'slug', season_slug(btrim(($2)::text)), 'name_usable',
             s.name
         FROM seasons s
         WHERE s.game_id = g.id
-        AND s.slug = season_slug(btrim(($2)::text))), 'engine', g.active_engine_digest IS NOT NULL) AS body
+        AND s.slug = season_slug(btrim(($2)::text))), 'engine', g.active_engine_digest IS NOT NULL,
+        'rules_ok', season_powerplay_input(g,
+            (SELECT coalesce(max(s.number),0)+1 FROM seasons s WHERE s.game_id=g.id),
+            coalesce(($4)::text,'public'),coalesce(($3)::jsonb,'{}'::jsonb)) IS NOT NULL) AS body
 FROM games g
 WHERE g.slug = ($1)::text

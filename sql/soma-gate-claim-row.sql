@@ -10,11 +10,13 @@ SELECT json_build_object('id', m.id, 'seed', m.seed, 'map_id', sm.map_id, 'map',
             ORDER BY s.seat)
         FROM match_seats s
         WHERE s.match_id = m.id)) AS row, m.engine_digest AS engine_digest, m.lease_expires_at AS
-    lease_expires_at, json_build_object('turn_ms', e.turn_ms, 'max_turns', e.max_turns, 'model_prefix',
+    lease_expires_at, jsonb_build_object('turn_ms', e.turn_ms, 'max_turns', e.max_turns, 'model_prefix',
         ($2)::text, 'engine_digest', m.engine_digest, 'replay_prefix', ($3)::text, 'renew_every_n_turns',
         GREATEST(1, LEAST(($4)::int, (($5)::int * 1000) / ((m.seat_count + 1) * e.turn_ms))), 'lease_seconds',
         l.secs, 'renew_after_ms', l.secs * 1000 / 3, 'retry_after_ms', l.secs * 1000 / 15, 'refusal_ceiling',
-        e.refusal_ceiling) AS contract
+        e.refusal_ceiling) || CASE WHEN se.rules ? 'powerplay'
+            THEN jsonb_build_object('powerplay', se.rules->'powerplay')
+            ELSE '{}'::jsonb END AS contract
 FROM matches m
 JOIN season_maps sm ON sm.id = m.season_map_id
 LEFT JOIN match_evaluations me ON me.match_id = m.id

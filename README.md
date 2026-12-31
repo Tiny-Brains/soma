@@ -445,6 +445,57 @@ so there is always one left, and tells the account and every other admin. A demo
 listed account is restored by its next sign-in, so removing someone for good means removing their
 `provider:subject` too.
 
+### Food powerplay for the third public Ants season
+
+Soma counts public Ants seasons in creation order. Private seasons do not count.
+Only the third public season receives a powerplay configuration. Its settings live in
+`rules.powerplay`. The admin API accepts these settings on season creation and
+on scheduled season edits. The usual freeze at submission opening applies.
+For a powerplay-only PATCH, send `{"powerplay":{"enabled":true,"end_turn":100,"end_randomness":30}}`.
+Soma merges that block into the latest rules and validates it against the current match limit.
+For automatic mode send `{"powerplay":{"automatic":true}}` alone. Soma resolves it at save
+time from the current turn limit and returns the numeric range in `rules.powerplay`.
+Manual `0 + 0` still selects full-game spawning.
+Sending both top-level `powerplay` and a full `rules` replacement returns HTTP 422.
+Deploy Soma before the Web client so this field is understood.
+
+Run `python scripts/verify/season3_review.py` with a local two-cartridge Soma image
+to check edits and atomic releases in a disposable database.
+The migration also configures an already scheduled third public season. It leaves
+open and closed competitions unchanged.
+
+Food can spawn from turn 0. The admin sets the last active turn and the
+maximum number of extra turns. Set both values to zero for normal food
+spawning throughout the match.
+
+```json
+{
+  "powerplay": {
+    "end_turn": 100,
+    "end_randomness": 30
+  }
+}
+```
+
+For any other pair, the engine draws a last active turn uniformly from
+`end_turn` through `end_turn + end_randomness`, including both endpoints.
+100 + 30 gives 100–130. With 0 + 100, a draw of 0 allows spawning only
+on turn 0. A positive base and zero randomness gives a fixed last turn.
+The last possible turn must be below the match limit because turns start at 0.
+
+Automatic mode stores a base of 0 and randomness of `max_turns - 1`.
+A one-turn match therefore runs with normal food spawning. The saved block
+always has `enabled: true`, including for 0 + 0. Replacing the rules must
+retain the block. A date-only edit leaves it unchanged.
+
+**Runner integration.** Before opening submissions, verify that the active
+engine matches the season digest and declares numeric `capabilities.powerplay`
+version 1 in its manifest. The runner must send numeric `powerplay_version` 1
+in its claim. Otherwise these matches stay pending. Compatible claims receive
+`contract.powerplay` with the saved ranges. For a finite window, the engine
+keeps the sampled turn private and stores the following turn as the replay
+exit. Full-game spawning has no replay exit. Soma does not draw the match window.
+
 ## Production requirements
 
 - **The models bucket needs a CORS rule** allowing `PUT` from the site's origin: `/submit` uploads
