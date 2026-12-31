@@ -274,7 +274,10 @@ DECLARE blocked text;
 BEGIN
   SELECT string_agg(DISTINCT g.slug, ', ') INTO blocked
     FROM release_games c JOIN games g USING (slug)
-    JOIN seasons s ON s.game_id = g.id WHERE s.closed_at IS NULL;
+    JOIN seasons s ON s.game_id = g.id
+   WHERE s.closed_at IS NULL
+     AND (g.active_engine_digest, g.manifest, g.reference_observations)
+         IS DISTINCT FROM (c.digest, c.manifest, c.observations);
   IF blocked IS NOT NULL THEN
     RAISE EXCEPTION 'REFUSED: unclosed seasons for %. Close them before releasing engines.', blocked;
   END IF;
@@ -284,6 +287,7 @@ SELECT slug, initcap(slug), digest, manifest, observations, slug <> 'slam' FROM 
 ON CONFLICT (slug) DO UPDATE SET active_engine_digest = EXCLUDED.active_engine_digest,
   manifest = EXCLUDED.manifest, reference_observations = EXCLUDED.reference_observations;
 SQL
+  psql -X "$DB" -At -c "SELECT '    ' || slug || ': engine ' || left(active_engine_digest, 19) || '..., adapter_ops_max=' || (manifest -> 'budgets' ->> 'adapter_ops_max') || ', ' || jsonb_array_length(reference_observations) || ' observation(s)' FROM games ORDER BY slug"
 )
 
 bootstrap() {
@@ -332,6 +336,7 @@ SQL
       "$( { cat "$MIGRATIONS"/000[1-6]_*.sql; printf '\n'; } | sha256sum | cut -d' ' -f1)") set -- ;;
       "$(cat "$MIGRATIONS"/000[1-4]_*.sql "$availability" "$powerplay" | sha256sum | cut -d' ' -f1)") set -- -f "$visibility" ;;
       "$(cat "$MIGRATIONS"/000[1-4]_*.sql "$powerplay" | sha256sum | cut -d' ' -f1)") set -- -f "$availability" -f "$visibility" ;;
+      # Earlier local Season 3 draft digests (prior 0006_powerplay.sql with/without 0005_game_availability.sql).
       2bf22071110ac9e16eb7f9e19aed799fc34b737d4a5ab695fe93e96098b5ad24) set -- -f "$visibility" ;;
       49ebba44e76f8b03dff1a18e5e57cf90ef4beeed7aaca1d3b963609b44a767ec) set -- -f "$availability" -f "$visibility" ;;
       *) echo "REFUSED: unknown schema digest $have. Verify migrations before upgrading." >&2; exit 1 ;;
@@ -403,6 +408,7 @@ SQL
   set -- ants:/pkg/cartridge slam:/pkg/cartridge-slam
   if [ "${ENGINE_RELEASE:-0}" = "1" ]; then
     release_engines "$@"
+    echo "==> done"
     return
   fi
   for cart in "$@"; do

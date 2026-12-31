@@ -144,7 +144,7 @@ FROM games CROSS JOIN generate_series(1,2) i WHERE slug='ants';
 UPDATE seasons SET rules='{"powerplay":{"end_turn":0,"end_randomness":100}}' WHERE slug='summer-2026';
 -- A capable runner cannot use an old engine.
 SET LOCAL ROLE runner_gate;
-EXECUTE k_claim ('sha256:e1','30000000-0000-0000-0000-000000000001',60,'c1000000-0000-0000-0000-000000000001','1');
+EXECUTE k_claim ('sha256:e1','30000000-0000-0000-0000-000000000001',60,'c1000000-0000-0000-0000-000000000001',1);
 RESET ROLE;
 UPDATE games SET manifest='{"capabilities":{"powerplay":1}}' WHERE slug='ants';
 -- An old runner cannot use the new engine.
@@ -153,7 +153,7 @@ EXECUTE k_claim ('sha256:e1','30000000-0000-0000-0000-000000000001',60,'c1000000
 RESET ROLE;
 DO $$ BEGIN ASSERT NOT EXISTS (SELECT FROM matches WHERE status='claimed'); END $$;
 SET LOCAL ROLE runner_gate;
-EXECUTE k_claim ('sha256:e1','30000000-0000-0000-0000-000000000001',60,'c1000000-0000-0000-0000-000000000001','1');
+EXECUTE k_claim ('sha256:e1','30000000-0000-0000-0000-000000000001',60,'c1000000-0000-0000-0000-000000000001',1);
 EXECUTE k_row ('30000000-0000-0000-0000-000000000001','tb.v','replays',30,300,1000,1000,5) \gset pp_
 RESET ROLE;
 SELECT (:'pp_contract'::jsonb->'powerplay' = rules->'powerplay') AS correct_contract

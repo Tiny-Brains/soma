@@ -86,7 +86,8 @@ BEGIN
     IF NOT (NEW.rules ? 'powerplay') AND NOT season_powerplay_required(g,NEW.number,NEW.visibility) THEN
         RETURN NEW;
     END IF;
-    NEW.rules := season_powerplay_input(g,NEW.number,NEW.visibility,NEW.rules,OLD.rules);
+    NEW.rules := season_powerplay_input(g,NEW.number,NEW.visibility,NEW.rules,
+        CASE WHEN TG_OP = 'UPDATE' THEN OLD.rules END);
     IF NEW.rules IS NULL THEN
         RAISE EXCEPTION 'Invalid season rules or powerplay window' USING ERRCODE = '23514';
     END IF;

@@ -132,6 +132,19 @@
       }
     },
     {
+      "id": "no_top_level_powerplay",
+      "use": "refuse",
+      "with": {
+        "when": { "!==": [{ "var": "data.req.powerplay" }, null] },
+        "status": 422,
+        "body": {
+          "error": "invalid_season_rules",
+          "detail": "Pass powerplay settings inside rules.powerplay when creating a season; top-level powerplay is only accepted on PATCH."
+        },
+        "name": "Reject top-level powerplay on create"
+      }
+    },
+    {
       "id": "check",
       "name": "Check the providers and admins lists",
       "function": {
@@ -306,7 +319,12 @@
       "id": "invalid_rules",
       "use": "refuse",
       "with": {
-        "when": { "===": [{ "var": "temp_data.why.0.body.rules_ok" }, false] },
+        "when": {
+          "and": [
+            { "$use": "none_written", "with": { "slot": "created" } },
+            { "===": [{ "var": "temp_data.why.0.body.rules_ok" }, false] }
+          ]
+        },
         "status": 422,
         "body": {
           "error": "invalid_season_rules",

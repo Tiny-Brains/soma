@@ -18,7 +18,7 @@ WITH pick AS MATERIALIZED (SELECT m.id
     WHERE m.status = 'pending'
     AND m.engine_digest = ($1)::text
     AND (NOT (se.rules ? 'powerplay') OR (
-        ($5)::text = '1'
+        ($5)::int = 1
         AND g.active_engine_digest = m.engine_digest
         AND g.manifest #> '{capabilities,powerplay}' = '1'::jsonb
         AND powerplay_window_ok(se.rules->'powerplay', powerplay_limit(se.rules,g.manifest))))

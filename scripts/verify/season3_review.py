@@ -62,13 +62,21 @@ def verify():
         SELECT id,1,'Block release','block-release',active_engine_digest,now(),now()+interval '1 day'
         FROM games WHERE slug='slam';
     """)
+    # Unchanged SLAM with an unclosed season must not block releasing Ants.
+    unchanged_ok = bootstrap()
+    assert unchanged_ok.returncode == 0 and sql(snapshot) == initial, unchanged_ok.stdout
+    # When SLAM also changes while unclosed, the whole release is refused and Ants rolls back.
+    sql("""
+        UPDATE games SET active_engine_digest='sha256:previous', manifest='{}'
+         WHERE slug IN ('ants', 'slam');
+    """)
     before = sql(snapshot)
     refused = bootstrap()
     assert refused.returncode and "unclosed seasons for slam" in refused.stdout, refused.stdout
     assert sql(snapshot) == before, "partial cartridge release"
     result = bootstrap(release=False)
     assert result.returncode == 0 and sql(snapshot) == initial, result.stdout
-    print("Release, blocked SLAM rollback and patch mode passed")
+    print("Release, unchanged-game bypass, blocked SLAM rollback and patch mode passed")
 
     create = json.loads((ROOT / "workflows/soma-admin-seasons-create.json").read_text())
     refusal = next(t for t in create["tasks"] if t["id"] == "invalid_rules")["with"]
