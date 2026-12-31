@@ -4,7 +4,7 @@
 WITH season AS (
     SELECT s.id, s.slug, s.name, (s.closed_at IS NOT NULL) AS closed
     FROM games g, viewable_season(g.id, ($6)::text, session_viewer(($7)::uuid, ($8)::uuid)) s
-    WHERE g.slug = ($1)::text ),
+    WHERE g.enabled AND g.slug = ($1)::text ),
 lim AS (
     SELECT least(greatest(($3)::int, 1), 200) AS n ),
 -- A CLOSED SEASON IS READ FROM ITS RECORD (season_standings, the newest revision), written when it
@@ -41,5 +41,5 @@ SELECT json_build_object(
          'entries',     coalesce(json_agg(page.entry ORDER BY page.rank), '[]'::json),
          'next_cursor', CASE WHEN count(*) = (SELECT n FROM lim)
                              THEN (($4)::int + (SELECT n FROM lim))::text END) AS body,
-       EXISTS (SELECT 1 FROM games WHERE slug = ($1)::text) AS found
+       EXISTS (SELECT 1 FROM games WHERE enabled AND slug = ($1)::text) AS found
 FROM page

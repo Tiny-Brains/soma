@@ -356,6 +356,30 @@ season through its `rules` document (`season_rule_spec()` in
 
 ## Operating a season
 
+### Game availability
+
+Platform admins can use `GET /v1/admin/games` to list every game and its seasons, including
+disabled games. Use `POST /v1/admin/games/{game}/availability/disabled` or
+`POST /v1/admin/games/{game}/availability/enabled` with an empty JSON object. The operation
+returns 204, audits the change, and invalidates the season, ladder, matches and community
+cache namespaces. Repeat the same request to refresh the caches after a Redis outage.
+Direct SQL updates bypass this invalidation. Use the admin endpoint for operating changes.
+
+SLAM starts disabled. Disabling a game preserves its data and lets already running matches
+finish. Public and competitor reads omit its objects and counts, and direct lookups return
+404. Admins can create and edit scheduled seasons and prepare boards and baselines through
+their existing setup routes. The public catalogue stays filtered even for an admin.
+Re-enabling restores access subject to the usual season visibility and membership checks.
+
+For the API regression, use an isolated node with a fresh database, Redis, both cartridges
+and no workers. Run `scripts/verify/availability.sql` once as the database owner.
+Use the test sessions for `reviewadmin` and `reviewplayer` to sign local cookies as in
+`scripts/smoke.sh`. Run `bash scripts/verify/availability.sh` against localhost port 8080
+with `ADMIN_COOKIE` and `PLAYER_COOKIE` set to the cookie values, and `MODEL`, `VERSION`
+and `MATCH` set to the SLAM fixture UUIDs. This test changes availability, creates a draft,
+and checks both directions of the change with caches populated. Discard the test database
+and cache afterwards.
+
 1. **Create it** (`POST /v1/games/{game}/seasons` or the admin page). The name gives the slug, and
    neither ever changes. **Seasons overlap** (N30): a game may run any number of live seasons at
    once, so a create is never refused for another season being live. It sets `visibility`

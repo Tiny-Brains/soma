@@ -81,6 +81,16 @@
       }
     },
     {
+      "id": "missing",
+      "use": "refuse",
+      "with": {
+        "when": { "!": { "var": "temp_data.rows.0.found" } },
+        "status": 404,
+        "body": { "error": "unknown_game" },
+        "name": "Reject an unavailable resource"
+      }
+    },
+    {
       "id": "respond",
       "name": "Respond",
       "function": {

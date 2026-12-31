@@ -16,5 +16,5 @@ SELECT coalesce(me.live, false) AS session_ok, json_build_object(
         AND e.game_id = g.id
         AND lower(e.name) = lower(btrim(($3)::text)))) AS body
 FROM (SELECT 1) one
-LEFT JOIN games g ON g.slug = ($1)::text
+LEFT JOIN games g ON g.enabled AND g.slug = ($1)::text
 LEFT JOIN me ON true

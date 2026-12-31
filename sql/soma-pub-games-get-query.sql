@@ -14,4 +14,4 @@ SELECT json_build_object( 'id', g.slug, 'name', g.name, 'about', g.manifest -> '
             season_json(s)
         FROM public_season(g.id) s)) AS body
 FROM games g
-WHERE g.slug = ($1)::text
+WHERE g.enabled AND g.slug = ($1)::text

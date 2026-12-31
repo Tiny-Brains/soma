@@ -16,5 +16,5 @@ SELECT json_build_object( 'model_id', e.id, 'model', e.name, 'owner', e.owner_id
             AND EXISTS (SELECT 1 FROM seasons s WHERE s.id = v.season_id AND season_visible(s, session_viewer(($3)::uuid, ($4)::uuid)))), '[]'::json)) AS body
 FROM models e
 JOIN users u ON u.id = e.owner_id
-JOIN games g ON g.id = e.game_id
+JOIN games g ON g.enabled AND g.id = e.game_id
 WHERE e.id = ($1)::uuid

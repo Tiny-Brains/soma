@@ -5,6 +5,6 @@
 -- season's version answers 404 here as one that does not exist.
 SELECT version_json(v, ($2)::float8) AS body
 FROM model_versions v
-WHERE v.id = ($1)::uuid
+WHERE v.id = ($1)::uuid AND game_enabled(v.game_id)
 AND version_public(v.status)
 AND EXISTS (SELECT 1 FROM seasons s WHERE s.id = v.season_id AND season_visible(s, session_viewer(($3)::uuid, ($4)::uuid)))

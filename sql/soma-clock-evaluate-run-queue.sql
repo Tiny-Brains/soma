@@ -21,6 +21,7 @@ WITH progressed AS (
       JOIN seasons se ON se.id = s.season_id AND se.closed_at IS NULL
       JOIN model_versions v ON v.season_id = s.season_id AND v.status = 'active'
      WHERE s.closed_at IS NULL
+       AND EXISTS (SELECT 1 FROM games g WHERE g.id = s.game_id AND g.enabled)
 ), candidate AS (
     SELECT p.*, p.committed_visit + 1 AS visit,
            last.attempt AS last_attempt, last.match_status, last.initial_map AS last_initial_map,

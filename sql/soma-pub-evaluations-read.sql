@@ -4,7 +4,7 @@ WITH suite AS (
       FROM evaluation_suites es
       JOIN seasons se ON se.id = es.season_id
       JOIN games g ON g.id = es.game_id
-     WHERE g.slug = ($1)::text
+     WHERE g.enabled AND g.slug = ($1)::text
        AND se.slug = ($2)::text
        AND es.slug = ($3)::text
        AND se.visibility = 'public'

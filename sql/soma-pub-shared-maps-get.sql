@@ -11,7 +11,7 @@ SELECT (season_map_json(sm)::jsonb || jsonb_build_object( 'season', se.slug, 'bo
 FROM season_maps sm
 JOIN seasons se ON se.id = sm.season_id
 JOIN games g ON g.id = se.game_id
-WHERE g.slug = ($1)::text
+WHERE g.enabled AND g.slug = ($1)::text
 AND se.slug = ($2)::text
 AND season_visible(se, session_viewer(($4)::uuid, ($5)::uuid))
 AND sm.map_id = ($3)::text

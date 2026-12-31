@@ -25,7 +25,7 @@
 WITH eligible AS (
     SELECT s.id, s.number
       FROM seasons s
-     WHERE s.game_id = (SELECT id FROM games WHERE slug = ($1)::text) AND s.closed_at IS NULL
+     WHERE s.game_id = (SELECT id FROM games WHERE enabled AND slug = ($1)::text) AND s.closed_at IS NULL
        AND EXISTS (SELECT 1 FROM season_maps sm WHERE sm.season_id = s.id AND sm.enabled)
        AND EXISTS (SELECT 1 FROM model_versions v WHERE v.season_id = s.id AND v.status IN ('active', 'verified'))
        AND (SELECT count(*) FROM matches m WHERE m.season_id = s.id AND m.status = 'pending' AND m.evaluation_suite_id IS NULL) < ($2)::int

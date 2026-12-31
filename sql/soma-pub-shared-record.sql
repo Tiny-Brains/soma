@@ -9,5 +9,5 @@ SELECT json_build_object(
          'closed',      s.closed_at IS NOT NULL,
          'record',      season_record_document(s.id)) AS body
   FROM seasons s JOIN games g ON g.id = s.game_id
- WHERE g.slug = ($1)::text AND s.slug = ($2)::text
+ WHERE g.enabled AND g.slug = ($1)::text AND s.slug = ($2)::text
    AND season_visible(s, session_viewer(($3)::uuid, ($4)::uuid))

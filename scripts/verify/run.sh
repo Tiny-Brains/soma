@@ -219,9 +219,9 @@ print(f"  {len(out)} shipped statement(s) read from the workflows that ship them
 PY
 
 psql -d postgres -q -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS $SCRATCH" -c "CREATE DATABASE $SCRATCH"
-cat "$MIGRATIONS/0001_init.sql" "$MIGRATIONS/0002_sessions.sql" \
+cat "$MIGRATIONS"/*.sql \
   | psql -d "$SCRATCH" -q -v ON_ERROR_STOP=1
-echo "migrations 0001+0002: OK"
+echo "migrations 0001 through 0005: OK"
 
 echo "===== the walk ====="
 cat "$SHIPPED" statements.sql scenario.sql | psql -d "$SCRATCH" 2>&1 | strip
@@ -246,7 +246,7 @@ rm -f race1_hold.log race2_hold.log
 # exactly its execution columns, run rather than asserted.
 echo "===== the deployed schema: migrations alone ====="
 psql -d postgres -q -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS $DEPLOYED" -c "CREATE DATABASE $DEPLOYED"
-cat "$MIGRATIONS/0001_init.sql" "$MIGRATIONS/0002_sessions.sql" \
+cat "$MIGRATIONS"/*.sql \
   | psql -d "$DEPLOYED" -q -v ON_ERROR_STOP=1
 psql -d "$DEPLOYED" -q -v ON_ERROR_STOP=1 <<'SQL'
 \pset footer off
@@ -275,7 +275,7 @@ BEGIN
     SELECT count(*) INTO n FROM information_schema.table_privileges
       WHERE grantee = 'runner_gate' AND privilege_type = 'SELECT'
         AND table_name NOT IN ('matches', 'match_seats', 'runners', 'live_runners',
-                               'live_runner_keys', 'admissions');
+                               'live_runner_keys', 'admissions', 'evaluation_suites', 'match_evaluations');
     ASSERT n = 0, format('runner_gate can read %s tables whole that it must not', n);
 
     -- What an account was told and how it wants to be told are Soma's, like its sessions: the role
@@ -298,7 +298,9 @@ BEGIN
             ('matches','listed'),
             ('match_seats','rank'), ('match_seats','score'), ('match_seats','strikes'),
             ('match_seats','infer_us_total'), ('match_seats','infer_us_max'),
-            ('match_seats','infer_turns'),
+            ('match_seats','infer_turns'), ('match_seats','components'),
+            ('match_evaluations','saved_map'), ('match_evaluations','saved_digest'),
+            ('match_evaluations','components'), ('match_evaluations','committed_at'),
             ('runner_keys','last_used_at'),
             ('runners','label'), ('runners','engine_digest'), ('runners','node_version'),
             ('runners','orion_version'), ('runners','ops_budget'), ('runners','arch'),

@@ -1,4 +1,5 @@
-SELECT (SELECT coalesce(json_agg(x
+SELECT (($2)::text IS NULL OR EXISTS (SELECT 1 FROM games WHERE enabled AND slug = ($2)::text)) AS found,
+       (SELECT coalesce(json_agg(x
             ORDER BY x.created_at DESC), '[]'::json)
     FROM (
         SELECT e.id, e.name, u.handle AS owner, g.slug AS game, e.created_at, e.retired_at IS NOT
@@ -17,7 +18,7 @@ SELECT (SELECT coalesce(json_agg(x
             WHERE v.model_id = e.id) AS versions
         FROM models e
         JOIN users u ON u.id = e.owner_id
-        JOIN games g ON g.id = e.game_id
+        JOIN games g ON g.enabled AND g.id = e.game_id
         WHERE e.owner_id = ($1)::uuid
         AND (($2)::text IS NULL
             OR g.slug = ($2)::text)) x) AS body, ls.sid AS session_ok

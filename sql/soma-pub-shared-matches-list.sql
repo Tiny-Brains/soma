@@ -5,7 +5,7 @@ WITH season AS (
     SELECT s.id, s.slug
     FROM games g, viewable_season(g.id, ($2)::text, session_viewer(($18)::uuid, ($19)::uuid)) s
     WHERE ($1)::text IS NOT NULL
-    AND g.slug = ($1)::text ),
+    AND g.enabled AND g.slug = ($1)::text ),
 lim AS (
     SELECT least(greatest(coalesce(($8)::int, 25), 1), 60) AS n ),
 -- THE SEASONS THIS VIEWER MAY SEE, decided once. A match is visible when it is listed and its season
@@ -15,7 +15,7 @@ lim AS (
 visible AS (
     SELECT s.id
     FROM seasons s
-    WHERE season_visible(s, session_viewer(($18)::uuid, ($19)::uuid)) ),
+    WHERE game_enabled(s.game_id) AND season_visible(s, session_viewer(($18)::uuid, ($19)::uuid)) ),
 cur AS (
     SELECT CASE
         WHEN coalesce(($14)::text, 'newest') = 'newest' THEN try_timestamptz(split_part(($7)::text, '|', 1))
@@ -237,7 +237,8 @@ counted_discussed AS (
     FROM (SELECT 1
         FROM ranked
         LIMIT 10001) x )
-SELECT json_build_object( 'season', (SELECT slug
+SELECT (($1)::text IS NULL OR EXISTS (SELECT 1 FROM games WHERE enabled AND slug = ($1)::text)) AS found,
+       json_build_object( 'season', (SELECT slug
         FROM season), 'total', CASE
     WHEN ($7)::text IS NULL THEN least(CASE
         WHEN ($14)::text = 'discussed' THEN (SELECT n

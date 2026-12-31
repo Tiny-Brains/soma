@@ -12,7 +12,7 @@ SELECT mt.replay_key, match_detail_json(mt) || jsonb_build_object(
     'evaluation_visit', mt.evaluation_visit
 ) AS body
 FROM matches mt
-WHERE mt.id = ($1)::uuid
+WHERE mt.id = ($1)::uuid AND game_enabled(mt.game_id)
 AND CASE WHEN mt.trial_version_id IS NOT NULL THEN match_visible(mt, session_viewer(($2)::uuid, ($3)::uuid))
          ELSE EXISTS (SELECT 1 FROM seasons s WHERE s.id = mt.season_id AND season_visible(s, session_viewer(($2)::uuid, ($3)::uuid)))
     END

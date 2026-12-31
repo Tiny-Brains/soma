@@ -4,6 +4,6 @@
 UPDATE comments c
    SET state = 'deleted'
   FROM live_sessions ls
- WHERE c.id = try_uuid(($3)::text)
+ WHERE c.id = try_uuid(($3)::text) AND thread_enabled(c.thread_id)
    AND ls.sid = ($2)::uuid AND ls.user_id = ($1)::uuid AND c.author_id = ls.user_id
    AND c.state IN ('live', 'held')

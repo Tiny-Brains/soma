@@ -111,6 +111,28 @@ SELECT id AS m42 FROM matches WHERE seed = 42 \gset
 SELECT id AS m43 FROM matches WHERE seed = 43 \gset
 SELECT id AS m46 FROM matches WHERE seed = 46 \gset
 
+-- Pause the fixture game with pending matches. The same runner must be able
+-- to claim again after re-enabling, without recreating any match.
+\set ON_ERROR_STOP on
+BEGIN;
+UPDATE games SET enabled = false WHERE slug = 'ants';
+SET LOCAL ROLE runner_gate;
+EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-000000000001', 60, 'c1000000-0000-0000-0000-000000000001');
+RESET ROLE;
+DO $$ BEGIN
+    ASSERT EXISTS (SELECT FROM matches WHERE status = 'pending');
+    ASSERT NOT EXISTS (SELECT FROM matches WHERE status = 'claimed');
+END $$;
+UPDATE games SET enabled = true WHERE slug = 'ants';
+SET LOCAL ROLE runner_gate;
+EXECUTE k_claim ('sha256:e1', '30000000-0000-0000-0000-000000000001', 60, 'c1000000-0000-0000-0000-000000000001');
+RESET ROLE;
+DO $$ BEGIN
+    ASSERT (SELECT count(*) FROM matches WHERE status = 'claimed') = 1;
+END $$;
+ROLLBACK;
+\set ON_ERROR_STOP off
+
 \echo '--- kalam: reap (expect 0); nothing in flight yet (expect f); claim ONE row, trials first (expect 1)'
 EXECUTE k_reap;
 EXECUTE k_in_flight;
@@ -155,20 +177,20 @@ SELECT m.seat_count, round(extract(epoch FROM m.lease_expires_at - now())) AS le
 \echo '--- kalam: a malformed result naming one seat twice (expect 0, row still running); finish both rows (expect UPDATE 2 seats each); finish again (expect 0)'
 EXECUTE k_finish ('30000000-0000-0000-0000-000000000001', :'m42',
   '[{"seat":0,"rank":1,"score":10,"strikes":0},{"seat":0,"rank":2,"score":3,"strikes":0}]',
-  'all_food', 120, now() - interval '4 seconds', 'sha256:e1', '1.8.1', 'replays/ants/x/t1.json', 'c1000000-0000-0000-0000-000000000001', NULL);
+  'all_food', 120, now() - interval '4 seconds', 'sha256:e1', '1.8.1', 'replays/ants/x/t1.json', 'c1000000-0000-0000-0000-000000000001', NULL, NULL, NULL);
 SELECT seed, status FROM matches WHERE seed = 42;
 EXECUTE k_finish ('30000000-0000-0000-0000-000000000001', :'m42',
   '[{"seat":0,"rank":1,"score":10,"strikes":0},{"seat":1,"rank":2,"score":3,"strikes":0}]',
   'all_food', 120, now() - interval '4 seconds', 'sha256:e1', '1.8.1', 'replays/ants/x/t1.json', 'c1000000-0000-0000-0000-000000000001',
-  '{"ants": [[3, 4, 0]], "food": [[5, 5]], "scores": [10, 3]}');
+  '{"ants": [[3, 4, 0]], "food": [[5, 5]], "scores": [10, 3]}', NULL, NULL);
 -- m43 sends a frame OVER 64 KB: the match still finishes (UPDATE 2) and no frame is stored.
 EXECUTE k_finish ('30000000-0000-0000-0000-000000000002', :'m43',
   '[{"seat":0,"rank":2,"score":3,"strikes":1},{"seat":1,"rank":1,"score":10,"strikes":0}]',
   'all_food', 200, now() - interval '4 seconds', 'sha256:e1', '1.8.1', 'replays/ants/y/t1.json', 'c1000000-0000-0000-0000-000000000002',
-  json_build_object('pad', repeat('x', 70000))::jsonb);
+  json_build_object('pad', repeat('x', 70000))::jsonb, NULL, NULL);
 EXECUTE k_finish ('30000000-0000-0000-0000-000000000002', :'m43',
   '[{"seat":0,"rank":2,"score":3,"strikes":1},{"seat":1,"rank":1,"score":10,"strikes":0}]',
-  'all_food', 200, now() - interval '4 seconds', 'sha256:e1', '1.8.1', 'replays/ants/y/t1.json', 'c1000000-0000-0000-0000-000000000002', NULL);
+  'all_food', 200, now() - interval '4 seconds', 'sha256:e1', '1.8.1', 'replays/ants/y/t1.json', 'c1000000-0000-0000-0000-000000000002', NULL, NULL, NULL);
 -- m46 has to BE running and BE this runner's before any of the four below tests what it means to
 -- test. Without this they all answer 0 on `status = 'running'` and the gates look like they work
 -- while doing nothing -- which is how a negative test passes for the wrong reason.
@@ -185,25 +207,25 @@ EXECUTE k_start ('30000000-0000-0000-0000-000000000003', 'c1000000-0000-0000-000
 EXECUTE k_finish ('30000000-0000-0000-0000-000000000003', :'m46',
   '[{"seat":0,"rank":1,"score":10,"strikes":0},{"seat":1,"rank":2,"score":3,"strikes":0}]',
   'all_food', 120, now() - interval '4 seconds', 'sha256:SOMETHING-ELSE', '1.8.1', 'replays/x.json',
-  'c1000000-0000-0000-0000-000000000002', NULL);
+  'c1000000-0000-0000-0000-000000000002', NULL, NULL, NULL);
 -- STRIKES ABOVE THE CEILING THE ROW WAS QUEUED UNDER. Pair pins strike_ceiling on the row
 -- so a trial is judged by the rule it was played under; this is that rule read back.
 EXECUTE k_finish ('30000000-0000-0000-0000-000000000003', :'m46',
   '[{"seat":0,"rank":1,"score":10,"strikes":99},{"seat":1,"rank":2,"score":3,"strikes":0}]',
   'all_food', 120, now() - interval '4 seconds', 'sha256:e1', '1.8.1', 'replays/x.json',
-  'c1000000-0000-0000-0000-000000000002', NULL);
+  'c1000000-0000-0000-0000-000000000002', NULL, NULL, NULL);
 -- A RANK OUTSIDE THE BOUND. Not a permutation check: Ants ranks from 1 and allows ties, so {1,1}
 -- is a draw and the commonest two-seat result. What is bounded is 1 <= rank <= 2*seat_count, the
 -- ceiling being the forfeit rule (engine_rank + seat_count).
 EXECUTE k_finish ('30000000-0000-0000-0000-000000000003', :'m46',
   '[{"seat":0,"rank":0,"score":10,"strikes":0},{"seat":1,"rank":2,"score":3,"strikes":0}]',
   'all_food', 120, now() - interval '4 seconds', 'sha256:e1', '1.8.1', 'replays/x.json',
-  'c1000000-0000-0000-0000-000000000002', NULL);
+  'c1000000-0000-0000-0000-000000000002', NULL, NULL, NULL);
 \echo '--- and a DRAW, which is a real result and must pass (expect UPDATE 2); its frame is not an object, so none is stored'
 EXECUTE k_finish ('30000000-0000-0000-0000-000000000003', :'m46',
   '[{"seat":0,"rank":1,"score":7,"strikes":0},{"seat":1,"rank":1,"score":7,"strikes":0}]',
   'all_food', 120, now() - interval '4 seconds', 'sha256:e1', '1.8.1', 'replays/x.json',
-  'c1000000-0000-0000-0000-000000000002', '[1, 2, 3]');
+  'c1000000-0000-0000-0000-000000000002', '[1, 2, 3]', NULL, NULL);
 \echo '--- the last frame: m42 sent one and it is stored at its turn; m43 sent one over 64 KB and m46 one that is not an object, and neither is (expect 42 | 120 | t, and nothing else)'
 SELECT m.seed, f.turn, f.frame ? 'ants' AS opaque_as_sent
   FROM match_frames f JOIN matches m ON m.id = f.match_id ORDER BY m.seed;
@@ -676,7 +698,7 @@ EXECUTE k_claim ('sha256:e2', '30000000-0000-0000-0000-000000000008', 60, 'c1000
 EXECUTE k_start ('30000000-0000-0000-0000-000000000008', 'c1000000-0000-0000-0000-000000000001', :'m60', 300, 1000, 1000, 5);
 EXECUTE k_finish ('30000000-0000-0000-0000-000000000008', :'m60',
   '[{"seat":0,"rank":1,"score":8,"strikes":0},{"seat":1,"rank":2,"score":2,"strikes":0}]',
-  'all_food', 90, now() - interval '2.5 seconds', 'sha256:e2', '1.8.1', 'replays/ants/w/t7.json', 'c1000000-0000-0000-0000-000000000001', NULL);
+  'all_food', 90, now() - interval '2.5 seconds', 'sha256:e2', '1.8.1', 'replays/ants/w/t7.json', 'c1000000-0000-0000-0000-000000000001', NULL, NULL, NULL);
 \echo '--- a trial played but not yet decided is still live, as matches_one_live_trial_uniq counts it: the trial read does not offer v4 a second one (expect n 0)'
 EXECUTE p_trials ('50000000-0000-0000-0000-000000000001', 3);
 \echo '--- and it is nobody''s but its owner''s yet: a trial finished and not yet decided is no public match, and its verified candidate no public version (expect 60 f, then 0 rows)'

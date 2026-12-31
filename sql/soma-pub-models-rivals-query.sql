@@ -4,7 +4,7 @@
 -- else -- so it costs the model's matches. Most losses first: home's "the neighbour you lose to
 -- most" is the first row.
 WITH e AS (
-    SELECT e.id, e.game_id FROM models e WHERE e.id = ($1)::uuid
+    SELECT e.id, e.game_id FROM models e WHERE e.id = ($1)::uuid AND game_enabled(e.game_id)
 ), se AS (
     SELECT s.id, s.slug FROM e, public_season(e.game_id) s
 ), lim AS (

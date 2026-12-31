@@ -17,5 +17,5 @@ SELECT json_build_object(
   FROM matches m
   JOIN season_maps sm ON sm.id = m.season_map_id
   LEFT JOIN match_frames f ON f.match_id = m.id
- WHERE m.id = ($1)::uuid
+ WHERE m.id = ($1)::uuid AND game_enabled(m.game_id)
    AND match_visible(m, session_viewer(($2)::uuid, ($3)::uuid))

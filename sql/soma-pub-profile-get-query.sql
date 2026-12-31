@@ -11,7 +11,7 @@ SELECT json_build_object( 'handle', u.handle, 'display_name', u.display_name, 'b
                 ORDER BY ms.closed_at DESC, p.ladder, p.place)
             FROM season_podium p
             JOIN seasons ms ON ms.id = p.season_id
-            JOIN games mg ON mg.id = ms.game_id
+            JOIN games mg ON mg.enabled AND mg.id = ms.game_id
             JOIN model_versions mv ON mv.id = p.version_id
             JOIN models me ON me.id = mv.model_id
             WHERE p.owner_id = u.id AND ms.visibility = 'public'), '[]'::json), 'games', coalesce((SELECT json_agg(x.section
@@ -22,7 +22,7 @@ SELECT json_build_object( 'handle', u.handle, 'display_name', u.display_name, 'b
                         season_state(se), 'models', json_agg(y.model
                         ORDER BY y.name)) AS section
                 FROM models e
-                JOIN games g ON g.id = e.game_id
+                JOIN games g ON g.enabled AND g.id = e.game_id
                 JOIN LATERAL (
                     SELECT v.season_id, e.name, json_build_object( 'model_id', e.id, 'model', e.name,
                             'retired', e.retired_at IS NOT NULL, 'latest_match', match_ref_json((SELECT m.id

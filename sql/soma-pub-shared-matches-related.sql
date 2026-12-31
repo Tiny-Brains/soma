@@ -10,7 +10,7 @@
 WITH src AS (
     SELECT m.id, m.season_id, m.season_map_id
       FROM matches m
-     WHERE m.id = ($1)::uuid AND match_visible(m, session_viewer(($2)::uuid, ($3)::uuid))
+     WHERE m.id = ($1)::uuid AND game_enabled(m.game_id) AND match_visible(m, session_viewer(($2)::uuid, ($3)::uuid))
 ), seated AS (
     SELECT v.model_id, min(s.rank) AS best
       FROM src

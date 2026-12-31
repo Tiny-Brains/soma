@@ -18,7 +18,7 @@ SELECT json_build_object('id', u.id, 'handle', u.handle, 'display_name', u.displ
                         ORDER BY se.created_at DESC)
                       FROM season_admins sa
                       JOIN seasons se ON se.id = sa.season_id
-                      JOIN games g    ON g.id = se.game_id
+                      JOIN games g ON g.enabled AND g.id = se.game_id
                      WHERE sa.user_id = u.id AND sa.removed_at IS NULL), '[]'::json)) AS body,
        s.last_seen_at < now() - interval '5 minutes' AS touch_due,
        to_char(s.expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS expires_at

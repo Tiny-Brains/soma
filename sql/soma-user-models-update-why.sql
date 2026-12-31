@@ -15,4 +15,4 @@ SELECT coalesce(me.live, false) AS session_ok,
         AND lower(o.name) = lower(btrim(($2)::text)))) END AS body
   FROM (SELECT 1) one
   LEFT JOIN me ON true
-  LEFT JOIN models e ON e.id = ($1)::uuid AND e.owner_id = ($3)::uuid
+  LEFT JOIN models e ON e.id = ($1)::uuid AND game_enabled(e.game_id) AND e.owner_id = ($3)::uuid

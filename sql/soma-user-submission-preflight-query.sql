@@ -49,7 +49,7 @@ WITH ctx AS (
     -- (N30): current_season resolves at most one, so the scalar (SELECT ... FROM ctx) below is
     -- single-row again now that seasons overlap. LEFT JOIN LATERAL keeps a row when it resolves none.
     LEFT JOIN current_season(g.id, nullif(($5)::text, '')) s ON true
-    WHERE g.slug = ($1)::text )
+    WHERE g.enabled AND g.slug = ($1)::text )
 SELECT ls.sid AS session_ok, (SELECT json_build_object( 'game', ctx.slug, 'season', CASE
         WHEN ctx.season_id IS NULL THEN NULL
         ELSE json_build_object( 'slug', ctx.season_slug, 'name', ctx.season_name, 'state', ctx.state,

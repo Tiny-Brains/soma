@@ -18,7 +18,7 @@ WITH e AS (
            g.slug AS game, g.name AS game_name
       FROM models e
       JOIN users u ON u.id = e.owner_id
-      JOIN games g ON g.id = e.game_id
+      JOIN games g ON g.enabled AND g.id = e.game_id
      WHERE e.id = try_uuid(($1)::text) ),
 w AS (
     SELECT session_viewer(($4)::uuid, ($5)::uuid) AS viewer ),

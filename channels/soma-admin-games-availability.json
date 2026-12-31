@@ -1,0 +1,19 @@
+{
+  "channel_id": "soma-admin-games-availability",
+  "name": "soma-admin-games-availability",
+  "description": "Set game availability and invalidate all game-dependent reads.",
+  "tags": ["soma", "admin", "platform"],
+  "channel_type": "sync",
+  "protocol": "rest",
+  "methods": ["POST"],
+  "route_pattern": "/v1/admin/games/{game}/availability/{state}",
+  "workflow_id": "soma-admin-games-availability",
+  "config": {
+    "request": { "$from": "constants.payload_body" },
+    "response": { "$from": "constants.shaped" },
+    "timeout_ms": 10000,
+    "rate_limit": { "$from": "constants.session_rate" },
+    "auth": { "$from": "constants.session_auth" },
+    "principal_rate_limit": { "$from": "constants.per_user_write_rate" }
+  }
+}

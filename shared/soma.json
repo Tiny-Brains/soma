@@ -75,7 +75,7 @@
     },
     "season_admin_identity": {
       "connector": "soma-db",
-      "query": "SELECT json_build_object('id', u.id, 'role', u.role, 'season_id', se.id, 'scope', CASE WHEN u.role = 'admin' THEN 'platform' WHEN sa.user_id IS NOT NULL THEN 'season' END, 'closed', se.closed_at IS NOT NULL, 'slug', se.slug) AS body FROM users u JOIN live_sessions s ON s.user_id = u.id AND s.sid = ($2)::uuid LEFT JOIN games g ON g.slug = ($3)::text LEFT JOIN seasons se ON se.game_id = g.id AND se.slug = ($4)::text AND season_visible(se, u.id) LEFT JOIN season_admins sa ON sa.season_id = se.id AND sa.user_id = u.id AND sa.removed_at IS NULL WHERE u.id = ($1)::uuid",
+      "query": "SELECT json_build_object('id', u.id, 'role', u.role, 'season_id', se.id, 'scope', CASE WHEN u.role = 'admin' THEN 'platform' WHEN sa.user_id IS NOT NULL THEN 'season' END, 'closed', se.closed_at IS NOT NULL, 'slug', se.slug) AS body FROM users u JOIN live_sessions s ON s.user_id = u.id AND s.sid = ($2)::uuid LEFT JOIN games g ON g.slug = ($3)::text LEFT JOIN seasons se ON se.game_id = g.id AND se.slug = ($4)::text AND (g.enabled OR u.role = 'admin' OR season_is_admin(se, u.id)) AND season_visible(se, u.id) LEFT JOIN season_admins sa ON sa.season_id = se.id AND sa.user_id = u.id AND sa.removed_at IS NULL WHERE u.id = ($1)::uuid",
       "params": [
         { "var": "metadata.auth.claims.sub" },
         { "var": "metadata.auth.claims.sid" },
@@ -654,7 +654,7 @@
             "status": 401,
             "body": { "error": "session_revoked" },
             "name": "A live session first",
-            "description": "The write joined live_sessions and wrote nothing, and the why says the session is gone: 401, before any reason the same absence could be mistaken for. `===` false, so a why that returned no row (an unknown game) answers its own refusal instead."
+            "description": "The write joined live_sessions and wrote nothing, and the why says the session is gone: 401, before any reason the same absence could be mistaken for. An unknown or unavailable game still returns the session check and no model."
           }
         },
         {

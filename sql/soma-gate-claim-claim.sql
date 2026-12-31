@@ -14,7 +14,8 @@ WITH pick AS MATERIALIZED (SELECT m.id
     FROM matches m
     JOIN live_runners lr ON lr.id = ($4)::uuid
     JOIN seasons se ON se.id = m.season_id
-    WHERE m.status = 'pending'
+    WHERE EXISTS (SELECT 1 FROM games g WHERE g.id = m.game_id AND g.enabled)
+    AND m.status = 'pending'
     AND m.engine_digest = ($1)::text
     -- THE FLEET POLICY (N30). A SEASON runner (lr.season_id set) claims only its own season's rows,
     -- and only while that season lets its own fleet play (fleet.matches in 'own'|'both'). A PLATFORM
